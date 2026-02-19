@@ -1,0 +1,925 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>高级 AA 分账系统 - 专业版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <style>
+        .custom-scroll::-webkit-scrollbar { height: 8px; width: 8px; }
+        .custom-scroll::-webkit-scrollbar-track { background: #f1f5f9; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+
+        /* 全局输入框居中与样式优化 */
+        .cell-edit {
+            text-align: center;
+            width: 100%;
+            background: transparent;
+            border-radius: 4px;
+            transition: all 0.2s;
+            font-size: 1rem; /* 增大字体 */
+        }
+        .cell-edit:focus {
+            outline: 2px solid #3b82f6;
+            background: white;
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
+        }
+
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+
+        .context-menu {
+            display: none;
+            position: absolute;
+            z-index: 1000;
+            background: white;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15);
+            border-radius: 10px;
+            min-width: 220px;
+            padding: 8px 0;
+        }
+
+        /* 导出时的强制样式重置 */
+        .export-fix {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            line-height: 1 !important;
+            padding: 0 !important;
+            margin: 0 !important;
+        }
+
+        /* Toast 通知系统 */
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-width: 320px;
+        }
+
+        .toast {
+            padding: 14px 18px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 500;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+            opacity: 0;
+            transform: translateX(100px);
+            transition: all 0.3s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            pointer-events: none;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateX(0);
+            pointer-events: auto;
+        }
+
+        .toast-success {
+            background: #10b981;
+            color: white;
+            border-left: 4px solid #059669;
+        }
+
+        .toast-error {
+            background: #ef4444;
+            color: white;
+            border-left: 4px solid #dc2626;
+        }
+
+        .toast-info {
+            background: #3b82f6;
+            color: white;
+            border-left: 4px solid #1d4ed8;
+        }
+
+        .toast-warning {
+            background: #f59e0b;
+            color: white;
+            border-left: 4px solid #d97706;
+        }
+
+        .toast-icon {
+            font-size: 18px;
+        }
+
+        .toast-close {
+            margin-left: auto;
+            background: none;
+            border: none;
+            color: inherit;
+            opacity: 0.7;
+            cursor: pointer;
+            font-size: 18px;
+            line-height: 1;
+            padding: 0;
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .toast-close:hover {
+            opacity: 1;
+        }
+
+        /* 移动端优化 */
+        @media (max-width: 768px) {
+            .toast-container {
+                top: 10px;
+                right: 10px;
+                left: 10px;
+                max-width: none;
+            }
+            
+            .toast {
+                padding: 12px 16px;
+                font-size: 13px;
+            }
+            
+            .cell-edit {
+                font-size: 0.9rem;
+            }
+            
+            table {
+                font-size: 0.85rem;
+            }
+            
+            th, td {
+                padding: 8px 4px !important;
+            }
+        }
+
+        /* 触摸友好 */
+        @media (hover: none) and (pointer: coarse) {
+            .cell-edit, button, input {
+                min-height: 44px;
+            }
+            
+            .context-menu button {
+                padding: 12px 16px;
+            }
+        }
+    </style>
+</head>
+
+<body class="bg-slate-100 min-h-screen p-4 md:p-8 font-sans text-slate-900">
+
+<div class="max-w-[98vw] mx-auto">
+
+    <div class="flex flex-wrap justify-between items-end mb-6 gap-4">
+        <div>
+            <h1 class="text-2xl md:text-3xl font-black text-slate-800 flex items-center gap-2">
+                <span class="bg-blue-600 text-white px-2 py-1 rounded-lg text-base">AA</span>
+                分账专业版
+            </h1>
+            <p class="text-slate-500 text-sm mt-1">数据已自动保存至本地 | 支持人数加权与金额锁定</p>
+        </div>
+
+        <div class="flex gap-2">
+            <button onclick="undo()" class="px-3 py-2 bg-slate-50 text-slate-600 border border-slate-200 rounded-lg text-sm font-medium hover:bg-slate-100 transition" id="undoBtn" title="撤销 (Ctrl+Z)">
+                ↶ 撤销
+            </button>
+            <button onclick="redo()" class="px-3 py-2 bg-slate-50 text-slate-600 border border-slate-200 rounded-lg text-sm font-medium hover:bg-slate-100 transition" id="redoBtn" title="重做 (Ctrl+Y)">
+                ↷ 重做
+            </button>
+            <button onclick="clearData()" class="px-3 py-2 bg-red-50 text-red-600 border border-red-200 rounded-lg text-sm font-medium hover:bg-red-100 transition">
+                清空数据
+            </button>
+            <button onclick="exportCSVWithValidation()" class="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium hover:bg-slate-50 transition shadow-sm">
+                导出 CSV
+            </button>
+            <button onclick="exportImageWithValidation()" class="px-4 py-2 bg-slate-800 text-white rounded-lg text-sm font-medium hover:bg-slate-700 transition shadow-sm">
+                导出高清截图
+            </button>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden" id="capture-area">
+        <div class="overflow-x-auto custom-scroll">
+            <table class="w-full border-collapse table-auto">
+                <thead>
+                    <tr id="headerRow" class="bg-slate-50 border-b border-slate-200"></tr>
+                </thead>
+                <tbody id="tableBody" class="divide-y divide-slate-100 text-center"></tbody>
+                <tfoot>
+                    <tr id="footerRow" class="bg-slate-800 text-white font-bold text-center"></tr>
+                </tfoot>
+            </table>
+        </div>
+
+        <div class="p-5 bg-slate-50 flex justify-between items-center">
+            <button onclick="addRow()" class="flex items-center gap-2 text-blue-600 font-bold hover:text-blue-700 transition">
+                <span class="bg-blue-600 text-white w-7 h-7 rounded-full flex items-center justify-center text-xl">＋</span>
+                新增一笔消费
+            </button>
+            <p class="text-slate-400 text-xs">右键金额单元格：修改具体金额或调整人数</p>
+        </div>
+    </div>
+</div>
+
+<div id="ctxMenu" class="context-menu">
+    <div class="px-4 py-2 text-[11px] font-bold text-slate-400 uppercase border-b mb-1 tracking-wider">自动计算配置</div>
+    <button onclick="adjustWeight(1)" class="w-full text-left px-4 py-2 hover:bg-blue-50 text-sm flex justify-between">增加人数 <span>+1</span></button>
+    <button onclick="adjustWeight(-1)" class="w-full text-left px-4 py-2 hover:bg-blue-50 text-sm flex justify-between">减少人数 <span>-1</span></button>
+    <button onclick="resetToDefault()" class="w-full text-left px-4 py-2 hover:bg-blue-50 text-sm text-blue-600">恢复默认人数</button>
+    
+    <div class="border-t my-1 border-slate-100"></div>
+    
+    <div class="px-4 py-2 text-[11px] font-bold text-amber-500 uppercase mb-1 tracking-wider">手动模式</div>
+    <button onclick="promptManualAmount()" class="w-full text-left px-4 py-2 hover:bg-amber-50 text-sm font-bold text-amber-600">修改此单元格金额</button>
+    <button id="cancelManualBtn" onclick="cancelManual()" class="w-full text-left px-4 py-2 hover:bg-slate-100 text-sm text-slate-500 italic">解除锁定(恢复自动计算)</button>
+</div>
+
+<!-- Toast 通知容器 -->
+<div id="toastContainer" class="toast-container"></div>
+
+<footer class="max-w-[98vw] mx-auto mt-12 mb-8 px-4 border-t border-slate-200 pt-8 text-center">
+    <div class="flex flex-col md:flex-row justify-between items-center gap-4 text-slate-500">
+        <div class="text-sm">
+            <p class="font-bold text-slate-700 mb-1">设计与开发：<span class="text-blue-600"><a href="https://github.com/HowCam/">HowCam</a> & gemini</span></p>
+            <p class="flex items-center justify-center md:justify-start gap-3">
+                <span><a href="/cdn-cgi/l/email-protection#3a52554d54554e5c554f545e7a5d575b535614595557">📧 Email: <span class="__cf_email__" data-cfemail="c9a1a6bea7a6bdafa6bca7ad89aea4a8a0a5e7aaa6a4">[email&#160;protected]</span></a></span>
+            </p>
+        </div>
+
+        <div class="text-xs leading-relaxed">
+            <p>© 2026 AA制分账系统专业版. All Rights Reserved.</p>
+            <p class="mt-1">本工具数据存储于浏览器本地，不会上传至任何服务器。</p>
+        </div>
+    </div>
+</footer>
+
+<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script>
+// 初始化状态：尝试从 LocalStorage 读取
+const DEFAULT_STATE = {
+    units: [
+        { name: '成员（家庭）1', baseCount: 1 },
+        { name: '成员（家庭）2', baseCount: 1 },
+        { name: '成员（家庭）3', baseCount: 1 }
+    ],
+    bills: [
+        { desc: '费用1', amount: 0, weights: [1,1,1], isManual: false, manualShares: [] },
+        { desc: '费用2', amount: 0, weights: [1,1,1], isManual: false, manualShares: [] }
+    ]
+};
+
+let state = JSON.parse(localStorage.getItem('AA_BILL_DATA')) || DEFAULT_STATE;
+
+// 撤销/重做历史栈
+let historyStack = [];
+let historyIndex = -1;
+const MAX_HISTORY = 50;
+
+// Toast 通知系统
+function showToast(message, type = 'info', duration = 4000) {
+    const container = document.getElementById('toastContainer');
+    if (!container) return;
+    
+    const toast = document.createElement('div');
+    const icons = {
+        success: '✅',
+        error: '❌',
+        warning: '⚠️',
+        info: 'ℹ️'
+    };
+    
+    toast.className = `toast toast-${type}`;
+    toast.innerHTML = `
+        <span class="toast-icon">${icons[type] || icons.info}</span>
+        <span>${message}</span>
+        <button class="toast-close" onclick="this.parentElement.remove()">×</button>
+    `;
+    
+    container.appendChild(toast);
+    
+    // 触发动画
+    setTimeout(() => toast.classList.add('show'), 10);
+    
+    // 自动移除
+    const autoRemove = setTimeout(() => {
+        if (toast.parentElement) {
+            toast.classList.remove('show');
+            setTimeout(() => toast.remove(), 300);
+        }
+    }, duration);
+    
+    // 点击关闭按钮移除
+    toast.querySelector('.toast-close').addEventListener('click', () => {
+        clearTimeout(autoRemove);
+        toast.classList.remove('show');
+        setTimeout(() => toast.remove(), 300);
+    });
+}
+
+// 数据验证函数
+function validateData() {
+    const errors = [];
+    
+    // 验证成员名称
+    state.units.forEach((unit, i) => {
+        if (!unit.name || unit.name.trim() === '') {
+            errors.push(`第 ${i+1} 列成员名称不能为空`);
+        }
+        if (unit.baseCount < 0) {
+            errors.push(`第 ${i+1} 列人数不能为负数`);
+        }
+        if (unit.baseCount > 99) {
+            errors.push(`第 ${i+1} 列人数不能超过 99`);
+        }
+    });
+    
+    // 验证账单
+    state.bills.forEach((bill, i) => {
+        if (!bill.desc || bill.desc.trim() === '') {
+            errors.push(`第 ${i+1} 行项目名称不能为空`);
+        }
+        if (bill.amount < 0) {
+            errors.push(`第 ${i+1} 行金额不能为负数`);
+        }
+        if (bill.amount > 10000000) {
+            errors.push(`第 ${i+1} 行金额过大 (超过 10,000,000)`);
+        }
+        
+        // 验证手动模式下的分配总额
+        if (bill.isManual) {
+            const manualSum = bill.manualShares.reduce((a, b) => a + b, 0);
+            if (Math.abs(manualSum - bill.amount) > 0.01) {
+                errors.push(`第 ${i+1} 行手动分配金额总和 (${manualSum.toFixed(2)}) 与总金额 (${bill.amount.toFixed(2)}) 不匹配`);
+            }
+        }
+    });
+    
+    return errors;
+}
+
+// 保存历史状态
+function saveHistory() {
+    // 删除当前索引之后的历史记录
+    if (historyIndex < historyStack.length - 1) {
+        historyStack = historyStack.slice(0, historyIndex + 1);
+    }
+    
+    // 保存当前状态
+    const snapshot = JSON.parse(JSON.stringify(state));
+    historyStack.push(snapshot);
+    historyIndex++;
+    
+    // 限制历史记录数量
+    if (historyStack.length > MAX_HISTORY) {
+        historyStack.shift();
+        historyIndex--;
+    }
+    
+    // 更新按钮状态
+    updateUndoRedoButtons();
+}
+
+// 撤销
+function undo() {
+    if (historyIndex > 0) {
+        historyIndex--;
+        state = JSON.parse(JSON.stringify(historyStack[historyIndex]));
+        render();
+        showToast('已撤销上一步操作', 'info');
+    }
+}
+
+// 重做
+function redo() {
+    if (historyIndex < historyStack.length - 1) {
+        historyIndex++;
+        state = JSON.parse(JSON.stringify(historyStack[historyIndex]));
+        render();
+        showToast('已重做上一步操作', 'info');
+    }
+}
+
+// 更新撤销/重做按钮状态
+function updateUndoRedoButtons() {
+    const undoBtn = document.getElementById('undoBtn');
+    const redoBtn = document.getElementById('redoBtn');
+    
+    if (undoBtn && redoBtn) {
+        undoBtn.disabled = historyIndex <= 0;
+        redoBtn.disabled = historyIndex >= historyStack.length - 1;
+        
+        undoBtn.classList.toggle('opacity-50', undoBtn.disabled);
+        redoBtn.classList.toggle('opacity-50', redoBtn.disabled);
+    }
+}
+
+// 初始化历史记录
+saveHistory();
+
+let activeCoord = { r:-1, c:-1 };
+
+function saveData() {
+    localStorage.setItem('AA_BILL_DATA', JSON.stringify(state));
+}
+
+function render() {
+    const header = document.getElementById('headerRow');
+    const body = document.getElementById('tableBody');
+    const footer = document.getElementById('footerRow');
+
+    header.innerHTML = '';
+    body.innerHTML = '';
+    footer.innerHTML = '';
+
+    const unitCount = state.units.length;
+    const shareFont = 'text-base'; 
+
+    /* 表头渲染 */
+    header.innerHTML = `
+        <th class="p-4 border-r sticky left-0 bg-slate-50 z-20 min-w-[160px] text-center text-xs font-bold text-slate-400 uppercase">项目名称</th>
+        <th class="p-4 border-r min-w-[120px] text-center text-xs font-bold text-slate-400 uppercase">总金额</th>
+    `;
+
+    state.units.forEach((u, i) => {
+        const th = document.createElement('th');
+        th.className = "min-w-[130px] p-4 border-r bg-slate-50 relative group text-center";
+        th.innerHTML = `
+            <input class="cell-edit font-bold text-slate-800 mb-1" value="${u.name}" onchange="updateUnit(${i},'name',this.value)">
+            <div class="flex items-center justify-center gap-1 text-[11px] text-slate-400 font-normal">
+                人数: <input type="number" class="w-8 bg-blue-50 text-blue-600 rounded text-center font-bold" 
+                value="${u.baseCount}" onchange="updateUnit(${i},'baseCount',this.value)">
+            </div>
+            <button onclick="removeUnit(${i})" class="absolute top-1 right-1 text-slate-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition">✕</button>
+        `;
+        header.appendChild(th);
+    });
+
+    header.innerHTML += `<th class="w-16 text-center"><button onclick="addUnit()" class="bg-blue-600 text-white w-8 h-8 rounded-full shadow hover:scale-110 transition">＋</button></th>`;
+
+    /* 数据行渲染 */
+    let colTotals = state.units.map(() => 0);
+    let grandTotal = 0;
+
+    state.bills.forEach((bill, rIdx) => {
+        const tr = document.createElement('tr');
+        grandTotal += bill.amount;
+        const totalW = bill.weights.reduce((a, b) => a + b, 0);
+        const up = totalW > 0 ? bill.amount / totalW : 0;
+        const rowBg = bill.isManual ? 'bg-amber-50/40' : 'bg-white';
+
+        let rowHTML = `
+            <td class="p-3 border-r sticky left-0 z-10 ${rowBg}">
+                <input class="cell-edit text-sm" value="${bill.desc}" onchange="updateBill(${rIdx},'desc',this.value)">
+            </td>
+            <td class="p-3 border-r ${rowBg}">
+                <input type="number" class="cell-edit font-mono text-blue-600 font-bold" value="${bill.amount}" onchange="updateBill(${rIdx},'amount',this.value)">
+            </td>
+        `;
+
+        bill.weights.forEach((w, cIdx) => {
+            let share = bill.isManual ? (bill.manualShares[cIdx] || 0) : (w * up);
+            colTotals[cIdx] += share;
+
+            const weightLabel = bill.isManual ? '固定' : `${w}人`;
+            const shareColor = bill.isManual ? 'text-amber-600' : 'text-slate-700';
+
+            rowHTML += `
+                <td class="p-3 border-r cursor-context-menu hover:bg-blue-50/30 transition ${rowBg}" oncontextmenu="showMenu(event,${rIdx},${cIdx})">
+                    <div class="text-[10px] text-slate-400 mb-1 uppercase tracking-tighter">${weightLabel}</div>
+                    <div class="font-mono ${shareFont} font-bold ${shareColor}">￥${share.toFixed(2)}</div>
+                </td>
+            `;
+        });
+
+        rowHTML += `<td class="text-center ${rowBg}"><button onclick="removeRow(${rIdx})" class="text-slate-300 hover:text-red-500 transition">🗑</button></td>`;
+        tr.innerHTML = rowHTML;
+        body.appendChild(tr);
+    });
+
+    /* 页脚汇总 */
+    let footerHTML = `<td class="p-4 border-r text-right text-xs tracking-widest uppercase">总计汇总</td><td class="p-4 border-r font-mono text-lg">￥${grandTotal.toFixed(2)}</td>`;
+    state.units.forEach((_, i) => {
+        footerHTML += `<td class="p-4 border-r font-mono text-blue-400">￥${colTotals[i].toFixed(2)}</td>`;
+    });
+    footerHTML += `<td></td>`;
+    footer.innerHTML = footerHTML;
+
+    saveData();
+    updateUndoRedoButtons();
+}
+
+/* 逻辑控制 */
+
+function addUnit() {
+    saveHistory();
+    state.units.push({ name: '新成员（家庭）', baseCount: 1 });
+    state.bills.forEach(b => {
+        b.weights.push(1);
+        if (b.isManual) b.manualShares.push(0);
+    });
+    render();
+}
+
+function removeUnit(idx) {
+    if (confirm("确定删除该列吗？")) {
+        saveHistory();
+        state.units.splice(idx, 1);
+        state.bills.forEach(b => {
+            b.weights.splice(idx, 1);
+            if (b.isManual) b.manualShares.splice(idx, 1);
+        });
+        render();
+    }
+}
+
+function updateUnit(idx, key, val) {
+    saveHistory();
+    if (key === 'baseCount') {
+        val = parseInt(val) || 0;
+        state.units[idx][key] = val;
+        state.bills.forEach(b => { if (!b.isManual) b.weights[idx] = val; });
+    } else {
+        state.units[idx][key] = val;
+    }
+    render();
+}
+
+function addRow() {
+    saveHistory();
+    const weights = state.units.map(u => u.baseCount);
+    state.bills.push({ desc: '新消费', amount: 0, weights, isManual: false, manualShares: [] });
+    render();
+}
+
+function removeRow(idx) {
+    state.bills.splice(idx, 1);
+    render();
+}
+
+function updateBill(idx, key, val) {
+    if (key === 'amount') {
+        state.bills[idx].amount = parseFloat(val) || 0;
+        state.bills[idx].isManual = false; // 手动改总额，自动恢复分配模式
+    } else {
+        state.bills[idx][key] = val;
+    }
+    render();
+}
+
+function clearData() {
+    if (confirm("确定要清空所有账单数据吗？")) {
+        state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+        render();
+    }
+}
+
+/* 菜单与手动金额逻辑 */
+
+const menu = document.getElementById('ctxMenu');
+const cancelManualBtn = document.getElementById('cancelManualBtn');
+
+function showMenu(e, r, c) {
+    e.preventDefault();
+    activeCoord = { r, c };
+    cancelManualBtn.style.display = state.bills[r].isManual ? 'block' : 'none';
+    menu.style.display = 'block';
+    menu.style.left = e.pageX + 'px';
+    menu.style.top = e.pageY + 'px';
+}
+
+function adjustWeight(delta) {
+    const { r, c } = activeCoord;
+    state.bills[r].isManual = false;
+    state.bills[r].weights[c] = Math.max(0, state.bills[r].weights[c] + delta);
+    menu.style.display = 'none';
+    render();
+}
+
+function resetToDefault() {
+    const { r, c } = activeCoord;
+    state.bills[r].isManual = false;
+    state.bills[r].weights[c] = state.units[c].baseCount;
+    menu.style.display = 'none';
+    render();
+}
+
+function promptManualAmount() {
+    const { r, c } = activeCoord;
+    const bill = state.bills[r];
+    
+    let currentShare = 0;
+    if (bill.isManual) {
+        currentShare = bill.manualShares[c];
+    } else {
+        const totalW = bill.weights.reduce((a, b) => a + b, 0);
+        const up = totalW > 0 ? bill.amount / totalW : 0;
+        currentShare = bill.weights[c] * up;
+    }
+
+    const input = prompt("请输入固定金额 (本行将转为全手动模式):", currentShare.toFixed(2));
+    if (input !== null) {
+        const val = parseFloat(input) || 0;
+        if (!bill.isManual) {
+            bill.isManual = true;
+            const totalW = bill.weights.reduce((a, b) => a + b, 0);
+            const up = totalW > 0 ? bill.amount / totalW : 0;
+            bill.manualShares = bill.weights.map(w => w * up);
+        }
+        bill.manualShares[c] = val;
+        bill.amount = bill.manualShares.reduce((a, b) => a + b, 0);
+        menu.style.display = 'none';
+        render();
+    }
+}
+
+function cancelManual() {
+    state.bills[activeCoord.r].isManual = false;
+    menu.style.display = 'none';
+    render();
+}
+
+window.onclick = () => menu.style.display = 'none';
+
+/* 导出逻辑 - 深度修复文字截断 */
+
+async function exportImage() {
+    const area = document.getElementById('capture-area');
+    
+    // 1. 备份并替换所有 input
+    const inputs = Array.from(area.querySelectorAll('input'));
+    const replacements = inputs.map(input => {
+        const div = document.createElement('div');
+        // 关键：强制继承样式并彻底清除可能干扰 html2canvas 的属性
+        div.innerText = input.value;
+        div.className = input.className + " export-fix";
+        div.style.width = input.getBoundingClientRect().width + 'px';
+        div.style.height = input.getBoundingClientRect().height + 'px';
+        div.style.fontSize = window.getComputedStyle(input).fontSize;
+        div.style.fontWeight = window.getComputedStyle(input).fontWeight;
+        div.style.color = window.getComputedStyle(input).color;
+        
+        input.style.display = 'none';
+        input.parentNode.insertBefore(div, input);
+        return { input, div };
+    });
+
+    // 2. 渲染
+    try {
+        const canvas = await html2canvas(area, {
+            scale: 3, // 更高清晰度
+            useCORS: true,
+            backgroundColor: '#ffffff',
+            logging: false,
+            // 确保渲染前完成布局重绘
+            onclone: (clonedDoc) => {
+                const el = clonedDoc.getElementById('capture-area');
+                el.style.padding = "20px"; // 截图留白
+            }
+        });
+
+        const link = document.createElement('a');
+        link.href = canvas.toDataURL("image/png");
+        link.download = `账单_${new Date().toLocaleDateString()}.png`;
+        link.click();
+    } finally {
+        // 3. 还原
+        replacements.forEach(({ input, div }) => {
+            input.style.display = '';
+            div.remove();
+        });
+    }
+}
+
+function exportCSV() {
+    let csv = "\uFEFF项目,总额," + state.units.map(u => u.name).join(",") + "\n";
+    state.bills.forEach(b => {
+        let shares = [];
+        if (b.isManual) {
+            shares = b.manualShares.map(s => s.toFixed(2));
+        } else {
+            const tw = b.weights.reduce((a, b) => a + b, 0);
+            const up = tw > 0 ? b.amount / tw : 0;
+            shares = b.weights.map(w => (w * up).toFixed(2));
+        }
+        csv += `${b.desc},${b.amount},` + shares.join(",") + "\n";
+    });
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = '账单.csv';
+    a.click();
+}
+
+// 键盘导航支持
+document.addEventListener('keydown', (e) => {
+    // 忽略在输入框中按下的键
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') {
+        return;
+    }
+    
+    const { key, ctrlKey, metaKey } = e;
+    
+    // 撤销/重做快捷键
+    if ((ctrlKey || metaKey) && key === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        undo();
+        return;
+    }
+    
+    if ((ctrlKey || metaKey) && key === 'y') {
+        e.preventDefault();
+        redo();
+        return;
+    }
+    
+    if ((ctrlKey || metaKey) && key === 'Z' && e.shiftKey) {
+        e.preventDefault();
+        redo();
+        return;
+    }
+    
+    // 导航快捷键
+    const inputs = Array.from(document.querySelectorAll('.cell-edit'));
+    const currentIndex = document.activeElement.tagName === 'INPUT' ? 
+        inputs.indexOf(document.activeElement) : -1;
+    
+    if (key === 'Tab') {
+        // Tab导航在输入框之间切换
+        if (currentIndex >= 0 && !e.shiftKey) {
+            e.preventDefault();
+            const nextIndex = (currentIndex + 1) % inputs.length;
+            inputs[nextIndex]?.focus();
+            inputs[nextIndex]?.select();
+        } else if (currentIndex >= 0 && e.shiftKey) {
+            e.preventDefault();
+            const prevIndex = (currentIndex - 1 + inputs.length) % inputs.length;
+            inputs[prevIndex]?.focus();
+            inputs[prevIndex]?.select();
+        }
+    } else if (key === 'ArrowRight' && currentIndex >= 0) {
+        e.preventDefault();
+        const nextIndex = (currentIndex + 1) % inputs.length;
+        inputs[nextIndex]?.focus();
+        inputs[nextIndex]?.select();
+    } else if (key === 'ArrowLeft' && currentIndex >= 0) {
+        e.preventDefault();
+        const prevIndex = (currentIndex - 1 + inputs.length) % inputs.length;
+        inputs[prevIndex]?.focus();
+        inputs[prevIndex]?.select();
+    } else if (key === 'ArrowDown' && currentIndex >= 0) {
+        e.preventDefault();
+        const unitCount = state.units.length;
+        const rows = Math.ceil(inputs.length / (unitCount + 3)); // 列数+3
+        const cols = unitCount + 3;
+        const row = Math.floor(currentIndex / cols);
+        const col = currentIndex % cols;
+        const nextRow = (row + 1) % rows;
+        const nextIndex = nextRow * cols + col;
+        if (nextIndex < inputs.length) {
+            inputs[nextIndex]?.focus();
+            inputs[nextIndex]?.select();
+        }
+    } else if (key === 'ArrowUp' && currentIndex >= 0) {
+        e.preventDefault();
+        const unitCount = state.units.length;
+        const rows = Math.ceil(inputs.length / (unitCount + 3));
+        const cols = unitCount + 3;
+        const row = Math.floor(currentIndex / cols);
+        const col = currentIndex % cols;
+        const prevRow = (row - 1 + rows) % rows;
+        const prevIndex = prevRow * cols + col;
+        if (prevIndex >= 0 && prevIndex < inputs.length) {
+            inputs[prevIndex]?.focus();
+            inputs[prevIndex]?.select();
+        }
+    }
+    
+    // 删除行/列快捷键
+    if (key === 'Delete' || key === 'Backspace') {
+        const activeElement = document.activeElement;
+        if (activeElement.closest('td') && activeElement.closest('tr')) {
+            const rowElement = activeElement.closest('tr');
+            const rowIndex = Array.from(rowElement.parentElement.children).indexOf(rowElement);
+            if (rowIndex >= 0 && confirm('确定删除此行吗？')) {
+                removeRow(rowIndex - 1); // -1因为表头行
+            }
+        }
+    }
+});
+
+// 数据验证提示
+function showValidationErrors() {
+    const errors = validateData();
+    if (errors.length > 0) {
+        const errorMessage = `发现 ${errors.length} 个数据问题：\n\n${errors.join('\n')}`;
+        showToast(errorMessage, 'warning', 6000);
+        return false;
+    }
+    return true;
+}
+
+// 在关键操作前验证数据
+function validateBeforeAction(actionName, callback) {
+    const errors = validateData();
+    if (errors.length > 0) {
+        const proceed = confirm(`发现 ${errors.length} 个数据问题。是否继续执行 ${actionName}？\n\n${errors.slice(0, 3).join('\n')}${errors.length > 3 ? '\n...' : ''}`);
+        if (proceed) {
+            callback();
+        }
+    } else {
+        callback();
+    }
+}
+
+// 增强的导出CSV函数
+function exportCSVWithValidation() {
+    if (showValidationErrors()) {
+        exportCSV();
+    }
+}
+
+// 增强的导出图片函数
+function exportImageWithValidation() {
+    if (showValidationErrors()) {
+        exportImage();
+    }
+}
+
+// 初始化按钮事件监听
+document.addEventListener('DOMContentLoaded', () => {
+    // 确保撤销/重做按钮状态正确
+    updateUndoRedoButtons();
+    
+    // 添加键盘快捷键提示
+    const addKeyboardShortcuts = () => {
+        const inputs = document.querySelectorAll('.cell-edit');
+        inputs.forEach(input => {
+            input.title = '使用 Tab 或方向键导航，Esc 取消编辑';
+        });
+    };
+    
+    // 初始调用
+    addKeyboardShortcuts();
+    
+    // 在每次渲染后重新添加提示
+    const originalRender = render;
+    render = function() {
+        originalRender.call(this);
+        setTimeout(addKeyboardShortcuts, 10);
+    };
+});
+
+// 移动端触摸优化
+let touchStartX = 0;
+let touchStartY = 0;
+
+document.addEventListener('touchstart', (e) => {
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+});
+
+document.addEventListener('touchmove', (e) => {
+    // 防止表格区域滚动时的默认行为
+    const tableArea = document.querySelector('#capture-area');
+    if (tableArea && tableArea.contains(e.target)) {
+        e.preventDefault();
+    }
+});
+
+document.addEventListener('touchend', (e) => {
+    const touchEndX = e.changedTouches[0].clientX;
+    const touchEndY = e.changedTouches[0].clientY;
+    const diffX = Math.abs(touchEndX - touchStartX);
+    const diffY = Math.abs(touchEndY - touchStartY);
+    
+    // 长按识别为右键菜单
+    if (diffX < 10 && diffY < 10) {
+        const target = e.target;
+        if (target.closest('td') && target.closest('td').hasAttribute('oncontextmenu')) {
+            const td = target.closest('td');
+            const event = new MouseEvent('contextmenu', {
+                bubbles: true,
+                cancelable: true,
+                clientX: touchEndX,
+                clientY: touchEndY
+            });
+            td.dispatchEvent(event);
+        }
+    }
+});
+
+render();
+</script>
+</body>
+</html>

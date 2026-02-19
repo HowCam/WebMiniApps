@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>猜歌挑战 - 音乐识别游戏</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1><i class="fas fa-music"></i> 猜歌挑战</h1>
+            <p class="subtitle">测试你的音乐知识！听音乐片段，猜出歌曲名称</p>
+        </header>
+
+        <main class="game-container">
+            <div class="game-info">
+                <div class="stats">
+                    <div class="stat-box">
+                        <span class="stat-label">当前关卡</span>
+                        <span class="stat-value" id="currentLevel">1</span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-label">得分</span>
+                        <span class="stat-value" id="score">0</span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-label">剩余时间</span>
+                        <span class="stat-value" id="timer">30</span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-label">正确/总数</span>
+                        <span class="stat-value" id="correctCount">0/0</span>
+                    </div>
+                </div>
+
+                <div class="difficulty-selector">
+                    <h3><i class="fas fa-sliders-h"></i> 难度设置</h3>
+                    <div class="difficulty-buttons">
+                        <button class="difficulty-btn active" data-level="easy">
+                            <i class="fas fa-star"></i> 简单
+                            <span class="difficulty-desc">15秒片段，简单歌曲</span>
+                        </button>
+                        <button class="difficulty-btn" data-level="medium">
+                            <i class="fas fa-star"></i><i class="fas fa-star"></i> 中等
+                            <span class="difficulty-desc">10秒片段，流行歌曲</span>
+                        </button>
+                        <button class="difficulty-btn" data-level="hard">
+                            <i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i> 困难
+                            <span class="difficulty-desc">5秒片段，经典老歌</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="player-section">
+                <div class="player-card">
+                    <div class="player-header">
+                        <h2><i class="fas fa-play-circle"></i> 正在播放</h2>
+                        <div class="song-info">
+                            <span class="song-hint" id="songHint">歌曲片段来自: <span id="songCategory">华语流行</span></span>
+                            <span class="song-length" id="songLength">片段长度: 10秒</span>
+                        </div>
+                    </div>
+                    
+                    <div class="audio-player">
+                        <div class="waveform" id="waveform">
+                            <!-- 波形图将由JavaScript生成 -->
+                            <div class="waveform-placeholder">
+                                <div class="wave"></div>
+                                <div class="wave"></div>
+                                <div class="wave"></div>
+                                <div class="wave"></div>
+                                <div class="wave"></div>
+                                <div class="wave"></div>
+                                <div class="wave"></div>
+                                <div class="wave"></div>
+                            </div>
+                        </div>
+                        
+                        <div class="player-controls">
+                            <button class="control-btn" id="playBtn">
+                                <i class="fas fa-play"></i> 播放片段
+                            </button>
+                            <button class="control-btn" id="replayBtn">
+                                <i class="fas fa-redo"></i> 重新播放
+                            </button>
+                            <button class="control-btn" id="hintBtn">
+                                <i class="fas fa-lightbulb"></i> 提示 (-5分)
+                            </button>
+                        </div>
+                        
+                        <div class="progress-container">
+                            <div class="progress-bar" id="progressBar"></div>
+                            <div class="time-display">
+                                <span id="currentTime">0:00</span>
+                                <span id="totalTime">0:10</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="play-count">
+                        <i class="fas fa-headphones"></i> 剩余播放次数: <span id="playCount">3</span>
+                    </div>
+                </div>
+                
+                <div class="guess-section">
+                    <h3><i class="fas fa-question-circle"></i> 猜歌名</h3>
+                    <div class="input-group">
+                        <input type="text" id="songGuess" placeholder="输入歌曲名称 (歌手名可选)" autocomplete="off">
+                        <button class="guess-btn" id="submitGuess">
+                            <i class="fas fa-paper-plane"></i> 提交答案
+                        </button>
+                    </div>
+                    
+                    <div class="hint-area">
+                        <div class="hint-title">
+                            <i class="fas fa-info-circle"></i> 提示
+                        </div>
+                        <div class="hint-content" id="currentHint">
+                            暂无提示，点击"提示"按钮获取提示
+                        </div>
+                    </div>
+                    
+                    <div class="answer-history">
+                        <h4><i class="fas fa-history"></i> 最近尝试</h4>
+                        <div class="history-list" id="historyList">
+                            <div class="history-empty">还没有尝试过</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="online-mode-section">
+                <h3><i class="fas fa-cloud"></i> 在线曲库模式</h3>
+                <div class="online-controls">
+                    <button class="online-mode-toggle" id="onlineModeToggle">
+                        <i class="fas fa-download"></i> 在线模式 (已禁用)
+                    </button>
+                    <div class="online-search">
+                        <input type="text" id="onlineSearchInput" placeholder="搜索在线歌曲 (如: 周杰伦, 起风了...)" disabled>
+                        <button class="search-btn" id="searchOnlineBtn" disabled>
+                            <i class="fas fa-search"></i> 搜索
+                        </button>
+                    </div>
+                    <div class="online-note">
+                        <p><i class="fas fa-info-circle"></i> 在线模式使用网易云音乐等在线曲库，需要网络连接。</p>
+                    </div>
+                </div>
+                <div class="online-songs-container" id="onlineSongsContainer" style="display: none;">
+                    <!-- 在线歌曲搜索结果将显示在这里 -->
+                </div>
+            </div>
+            
+            <div class="songs-library">
+                <h3><i class="fas fa-compact-disc"></i> 歌曲库</h3>
+                <div class="songs-grid" id="songsGrid">
+                    <!-- 歌曲卡片将由JavaScript生成 -->
+                </div>
+                <button class="btn-next" id="nextSong">
+                    <i class="fas fa-forward"></i> 下一首
+                </button>
+            </div>
+        </main>
+        
+        <footer class="footer">
+            <div class="footer-content">
+                <div class="footer-section">
+                    <h4><i class="fas fa-gamepad"></i> 游戏说明</h4>
+                    <ul>
+                        <li>听歌曲片段，猜出歌曲名称</li>
+                        <li>每次正确猜对获得10-30分（根据难度）</li>
+                        <li>每首歌曲最多播放3次</li>
+                        <li>使用提示会扣除5分</li>
+                        <li>时间到或播放次数用完则游戏结束</li>
+                    </ul>
+                </div>
+                <div class="footer-section">
+                    <h4><i class="fas fa-trophy"></i> 高分榜</h4>
+                    <div class="high-scores" id="highScores">
+                        <div class="score-item">1. 玩家A - 450分</div>
+                        <div class="score-item">2. 玩家B - 380分</div>
+                        <div class="score-item">3. 玩家C - 320分</div>
+                        <div class="score-item">4. 玩家D - 290分</div>
+                        <div class="score-item">5. 玩家E - 250分</div>
+                    </div>
+                    <button class="btn-reset" id="resetScores">
+                        <i class="fas fa-trash-alt"></i> 重置分数
+                    </button>
+                </div>
+                <div class="footer-section">
+                    <h4><i class="fas fa-user"></i> 玩家信息</h4>
+                    <div class="player-info">
+                        <div class="player-input">
+                            <input type="text" id="playerName" placeholder="输入你的名字" value="匿名玩家">
+                            <button class="btn-save" id="savePlayer">
+                                <i class="fas fa-save"></i> 保存
+                            </button>
+                        </div>
+                        <div class="player-stats">
+                            <p>最高分: <span id="playerHighScore">0</span> 分</p>
+                            <p>总正确数: <span id="playerTotalCorrect">0</span> 首</p>
+                            <p>游戏次数: <span id="playerGamesPlayed">0</span> 次</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="copyright">
+                <p>© 2026 猜歌挑战 - 设计与开发: <a href="https://github.com/HowCam/">HowCam</a></p>
+                <p class="small-text">本游戏使用模拟音乐片段进行演示，实际音乐版权归原作者所有</p>
+            </div>
+        </footer>
+    </div>
+
+    <!-- 结果弹窗 -->
+    <div class="modal" id="resultModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2><i class="fas fa-trophy"></i> 结果</h2>
+                <button class="close-modal" id="closeModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="result-icon" id="resultIcon">
+                    <i class="fas fa-check-circle success"></i>
+                </div>
+                <h3 id="resultTitle">恭喜！猜对了！</h3>
+                <p id="resultMessage">你猜对了歌曲: <span class="song-name">"七里香"</span></p>
+                <div class="result-details">
+                    <div class="result-stat">
+                        <span class="stat-label">得分</span>
+                        <span class="stat-value" id="resultScore">+20</span>
+                    </div>
+                    <div class="result-stat">
+                        <span class="stat-label">用时</span>
+                        <span class="stat-value" id="resultTime">12秒</span>
+                    </div>
+                    <div class="result-stat">
+                        <span class="stat-label">播放次数</span>
+                        <span class="stat-value" id="resultPlays">2次</span>
+                    </div>
+                </div>
+                <button class="btn-continue" id="continueGame">
+                    <i class="fas fa-forward"></i> 继续游戏
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 游戏结束弹窗 -->
+    <div class="modal" id="gameOverModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2><i class="fas fa-gamepad"></i> 游戏结束</h2>
+            </div>
+            <div class="modal-body">
+                <div class="result-icon">
+                    <i class="fas fa-flag-checkered"></i>
+                </div>
+                <h3>本次游戏结束</h3>
+                <p>你的最终得分: <span class="final-score" id="finalScore">0</span> 分</p>
+                <div class="final-stats">
+                    <p>正确歌曲: <span id="finalCorrect">0</span> 首</p>
+                    <p>总尝试: <span id="finalAttempts">0</span> 次</p>
+                    <p>使用提示: <span id="finalHints">0</span> 次</p>
+                </div>
+                <div class="modal-actions">
+                    <button class="btn-restart" id="restartGame">
+                        <i class="fas fa-redo"></i> 重新开始
+                    </button>
+                    <button class="btn-leaderboard" id="viewLeaderboard">
+                        <i class="fas fa-chart-bar"></i> 查看排行榜
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript 文件 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>
