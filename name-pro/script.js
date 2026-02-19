@@ -97,7 +97,6 @@ class NamePicker {
         
         // 设置选项
         this.elements.autoSaveToggle = document.getElementById('autoSaveToggle');
-        this.elements.soundToggle = document.getElementById('soundToggle');
         this.elements.notifyToggle = document.getElementById('notifyToggle');
         
         // 小组编辑面板
@@ -155,7 +154,6 @@ class NamePicker {
         
         // 设置选项
         this.elements.autoSaveToggle.addEventListener('change', () => this.updateSettings());
-        this.elements.soundToggle.addEventListener('change', () => this.updateSettings());
         this.elements.notifyToggle.addEventListener('change', () => this.updateSettings());
         
         // 小组编辑面板
@@ -219,7 +217,6 @@ class NamePicker {
         const saved = localStorage.getItem('namePickerSettings');
         return saved ? JSON.parse(saved) : {
             autoSave: true,
-            sound: true,
             notifications: true
         };
     }
@@ -300,7 +297,6 @@ class NamePicker {
         
         // 更新设置选项
         this.elements.autoSaveToggle.checked = this.state.settings.autoSave;
-        this.elements.soundToggle.checked = this.state.settings.sound;
         this.elements.notifyToggle.checked = this.state.settings.notifications;
     }
 
@@ -929,7 +925,6 @@ class NamePicker {
     updateSettings() {
         this.state.settings = {
             autoSave: this.elements.autoSaveToggle.checked,
-            sound: this.elements.soundToggle.checked,
             notifications: this.elements.notifyToggle.checked
         };
         
