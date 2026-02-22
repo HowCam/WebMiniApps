@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -22,6 +21,10 @@
 
   #progressBarContainer{ width:80%; max-width:1200px; height:24px; background:rgba(255,255,255,0.06); border-radius:12px; overflow:hidden; margin-top:24px; display:none; border:1px solid rgba(255,255,255,0.3); }
   #progressBar{ height:100%; width:0%; background:linear-gradient(90deg,#fff,#ddd); transition:width 1s linear }
+  #progressBar.warning{ background:linear-gradient(90deg,#ff4444,#ff6666) }
+
+  #remainingTime{ font-size:clamp(24px, 5vw, 48px); font-weight:600; text-align:center; margin-top:16px; opacity:0.85; display:none; }
+  #remainingTime.warning{ color:#ff6b6b }
 
   #configPanel{ position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,0.75); backdrop-filter:blur(6px); z-index:60 }
   .card{ width:100%; max-width:920px; background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02)); border-radius:12px; padding:20px; border:1px solid rgba(255,255,255,0.06); position:relative }
@@ -41,6 +44,12 @@
 
   .top-right{ position:fixed; top:12px; right:12px; z-index:70 }
   .top-right .btn{ padding:10px 14px; font-size:16px }
+
+  .template-section{ margin-top:16px; padding-top:12px; border-top:1px solid rgba(255,255,255,0.1); }
+  .template-section h3{ margin:0 0 8px 0; font-size:16px; color:var(--muted); }
+  .template-btns{ display:flex; gap:8px; flex-wrap:wrap; }
+  .template-btn{ padding:8px 12px; font-size:14px; }
+  .template-btn.delete{ background:rgba(255,100,100,0.2); }
 
   @media (max-width:760px){ 
     .grid{ grid-template-columns:1fr } 
@@ -63,6 +72,7 @@
 
     <div id="infoDisplay" aria-hidden="true"></div>
     <div id="progressBarContainer" aria-hidden="true"><div id="progressBar" role="progressbar" aria-valuemin="0" aria-valuemax="100"></div></div>
+    <div id="remainingTime" aria-hidden="true"></div>
 
     <div class="top-right">
       <button id="openSettingsBtn" class="btn" title="设置/编辑">设置（点击退出全屏）</button>
@@ -103,9 +113,22 @@
               <option value="long">长提示（15 分钟时 / 结束时）</option>
             </select>
           </label>
+
+          <label>
+            <span>预设模板</span>
+            <div class="template-btns" id="templateBtns"></div>
+          </label>
         </div>
 
-        <p style="margin-top:10px;color:var(--muted); font-size:14px;">提示：所有字段可选填。点击"开始"后页面将尝试进入全屏并保持屏幕常亮。采用服务器时间校准（每 10 秒尝试，成功后间隔 10 分钟同步），确保时间准确。</p>
+        <div class="template-section">
+          <h3>保存当前设置为模板</h3>
+          <div style="display:flex; gap:8px;">
+            <input type="text" id="templateName" placeholder="模板名称" style="flex:1;" />
+            <button type="button" id="saveTemplateBtn" class="btn">保存</button>
+          </div>
+        </div>
+
+        <p style="margin-top:10px;color:var(--muted); font-size:14px;">提示：所有字段可选填。点击"开始"后页面将尝试进入全屏并保持屏幕常亮。</p>
 
         <div class="actions">
           <button type="button" id="resetBtn" class="btn">重置</button>
@@ -120,87 +143,169 @@
 
 <script>
 (function(){
-  const configPanel = document.getElementById('configPanel');
-  const configForm = document.getElementById('configForm');
-  const openSettingsBtn = document.getElementById('openSettingsBtn');
-  const closeConfigBtn = document.getElementById('closeConfigBtn');
-  const clockEl = document.getElementById('clock');
-  const infoDisplay = document.getElementById('infoDisplay');
-  const progressContainer = document.getElementById('progressBarContainer');
-  const progressBar = document.getElementById('progressBar');
-  const alertShort = document.getElementById('alertShort');
-  const alertLong = document.getElementById('alertLong');
+  var configPanel = document.getElementById('configPanel');
+  var configForm = document.getElementById('configForm');
+  var openSettingsBtn = document.getElementById('openSettingsBtn');
+  var closeConfigBtn = document.getElementById('closeConfigBtn');
+  var clockEl = document.getElementById('clock');
+  var infoDisplay = document.getElementById('infoDisplay');
+  var progressContainer = document.getElementById('progressBarContainer');
+  var progressBar = document.getElementById('progressBar');
+  var remainingTimeEl = document.getElementById('remainingTime');
+  var alertShort = document.getElementById('alertShort');
+  var alertLong = document.getElementById('alertLong');
+  var templateBtns = document.getElementById('templateBtns');
+  var templateNameInput = document.getElementById('templateName');
+  var saveTemplateBtn = document.getElementById('saveTemplateBtn');
 
-  let serverOffset = 0; // ms (serverTime - Date.now())
-  let examStart = null;
-  let examEnd = null;
-  let durationMin = 0;
-  let syncTimer = null;
-  let displayTimer = null;
-  let wakeLock = null;
-  let notified15 = false;
-  let notifiedEnd = false;
-  let examActive = false;
+  var serverOffset = 0;
+  var examStart = null;
+  var examEnd = null;
+  var durationMin = 0;
+  var syncTimer = null;
+  var displayTimer = null;
+  var wakeLock = null;
+  var notified15 = false;
+  var notified5 = false;
+  var notifiedEnd = false;
+  var examActive = false;
 
-  // ========== 授时服务 (京东/苏宁) ==========
-  async function fetchNetworkTime(){
-    // 备选API列表，按优先级排序
-    const apiEndpoints = [
-      'https://a.jd.com//ajax/queryServerData.html', // 京东API
-      'http://quan.suning.com/getSysTime.do' // 苏宁API作为备用
+  var builtInTemplates = [
+    { name: '语文', subject: '语文', duration: 150 },
+    { name: '数学', subject: '数学', duration: 120 },
+    { name: '英语', subject: '英语', duration: 120 },
+    { name: '物理', subject: '物理', duration: 75 },
+    { name: '化学', subject: '化学', duration: 75 },
+    { name: '生物', subject: '生物', duration: 75 },
+    { name: '政治', subject: '政治', duration: 75 },
+    { name: '历史', subject: '历史', duration: 75 },
+    { name: '地理', subject: '地理', duration: 75 }
+  ];
+
+  function getCustomTemplates(){
+    try{
+      return JSON.parse(localStorage.getItem('examTimerTemplates') || '[]');
+    }catch(e){
+      return [];
+    }
+  }
+
+  function saveCustomTemplates(templates){
+    localStorage.setItem('examTimerTemplates', JSON.stringify(templates));
+  }
+
+  function renderTemplateButtons(){
+    var customTemplates = getCustomTemplates();
+    var allTemplates = builtInTemplates.concat(customTemplates);
+    
+    templateBtns.innerHTML = '';
+    
+    allTemplates.forEach(function(t, idx){
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn template-btn' + (idx >= builtInTemplates.length ? ' delete' : '');
+      btn.textContent = t.name;
+      btn.onclick = function(){
+        if(t.duration) document.getElementById('duration').value = t.duration;
+        if(t.pages) document.getElementById('pages').value = t.pages;
+        if(t.subject !== undefined && idx < builtInTemplates.length) document.getElementById('subject').value = t.name;
+      };
+      templateBtns.appendChild(btn);
+    });
+
+    customTemplates.forEach(function(t, idx){
+      var delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn template-btn delete';
+      delBtn.textContent = '× ' + t.name;
+      delBtn.style.marginLeft = '4px';
+      delBtn.onclick = function(){
+        if(confirm('删除模板 "' + t.name + '"?')){
+          var customs = getCustomTemplates();
+          customs.splice(idx, 1);
+          saveCustomTemplates(customs);
+          renderTemplateButtons();
+        }
+      };
+      templateBtns.appendChild(delBtn);
+    });
+  }
+
+  saveTemplateBtn.onclick = function(){
+    var name = templateNameInput.value.trim();
+    var duration = document.getElementById('duration').value;
+    var pages = document.getElementById('pages').value;
+    var subject = document.getElementById('subject').value;
+    
+    if(!name){ alert('请输入模板名称'); return; }
+    if(!duration && !pages && !subject){ alert('请至少填写一项内容'); return; }
+    
+    var customTemplates = getCustomTemplates();
+    customTemplates.push({ name: name, duration: duration, pages: pages, subject: subject });
+    saveCustomTemplates(customTemplates);
+    templateNameInput.value = '';
+    renderTemplateButtons();
+  };
+
+  function fetchNetworkTime(){
+    var apiEndpoints = [
+      'https://a.jd.com//ajax/queryServerData.html',
+      'http://quan.suning.com/getSysTime.do'
     ];
 
-    for (const apiUrl of apiEndpoints) {
-      try {
-        const res = await fetch(apiUrl, {cache: 'no-store'});
-        if (!res.ok) continue; // 如果响应不成功，尝试下一个
-
-        const data = await res.json();
-
-        // 解析不同API返回的数据
-        let timestamp;
-        if (apiUrl.includes('jd.com')) {
-          // 京东返回格式: {"serverTime": 1678083300000}
-          timestamp = data.serverTime;
-        } else if (apiUrl.includes('suning.com')) {
-          // 苏宁返回格式: {"sysTime2": "2023-01-01 12:00:00"}
-          // 将日期时间字符串转换为时间戳
-          timestamp = new Date(data.sysTime2).getTime();
+    return new Promise(function(resolve){
+      (function tryApi(i){
+        if(i >= apiEndpoints.length){
+          console.warn('所有网络时间API均不可用，已降级至本地系统时间。');
+          resolve(Date.now());
+          return;
         }
+        var apiUrl = apiEndpoints[i];
+        fetch(apiUrl, {cache: 'no-store'}).then(function(res){
+          if(!res.ok){ tryApi(i+1); return; }
+          return res.json();
+        }).then(function(data){
+          if(!data){ tryApi(i+1); return; }
+          var timestamp;
+          if(apiUrl.indexOf('jd.com') > -1){
+            timestamp = data.serverTime;
+          }else if(apiUrl.indexOf('suning.com') > -1){
+            timestamp = new Date(data.sysTime2).getTime();
+          }
+          if(timestamp && !isNaN(timestamp)){
+            console.log('时间同步成功，来源: ' + new URL(apiUrl).hostname);
+            resolve(timestamp);
+          }else{
+            tryApi(i+1);
+          }
+        }).catch(function(){ tryApi(i+1); });
+      })(0);
+    });
+  }
 
-        if (timestamp && !isNaN(timestamp)) {
-          console.log(`时间同步成功，来源: ${new URL(apiUrl).hostname}`);
-          return timestamp;
-        }
-      } catch (error) {
-        // 当前API失败，静默失败，继续尝试下一个
-        console.warn(`API ${apiUrl} 请求失败:`, error);
+  function syncOnce(){
+    return fetchNetworkTime().then(function(t){
+      if(t && !isNaN(t)){
+        serverOffset = t - Date.now();
+        return true;
       }
-    }
-
-    // 所有API都失败，降级使用本地时间
-    console.warn('所有网络时间API均不可用，已降级至本地系统时间。');
-    return Date.now();
+      return false;
+    });
   }
 
-  async function syncOnce(){
-    const t = await fetchNetworkTime();
-    if(t && !isNaN(t)){
-      serverOffset = t - Date.now();
-      return true;
-    }
-    return false;
-  }
-
-  async function startAutoSync(){
+  function startAutoSync(){
     clearInterval(syncTimer);
-    let success = await syncOnce();
-    if(!success){
-      // try every 10s until success
-      syncTimer = setInterval(async ()=>{ if(await syncOnce()){ clearInterval(syncTimer); syncTimer = setInterval(syncOnce, 10*60*1000); } }, 10*1000);
-    } else {
-      syncTimer = setInterval(syncOnce, 10*60*1000);
-    }
+    syncOnce().then(function(success){
+      if(!success){
+        syncTimer = setInterval(function(){
+          syncOnce().then(function(s){
+            if(s){ clearInterval(syncTimer); syncTimer = setInterval(syncOnce, 10*60*1000); }
+          });
+        }, 10*1000);
+      }else{
+        syncTimer = setInterval(syncOnce, 10*60*1000);
+      }
+    });
   }
 
   function getNow(){ return new Date(Date.now() + serverOffset); }
@@ -210,173 +315,200 @@
   function showConfig(show){ configPanel.style.display = show ? 'flex' : 'none'; }
 
   function enterFullscreen(){
-    const el = document.documentElement;
-    const fn = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
-    if(fn) fn.call(el).catch(()=>{});
+    var el = document.documentElement;
+    var fn = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+    if(fn) fn.call(el).catch(function(){});
   }
 
-  async function enableWakeLock(){
-    try{
-      if('wakeLock' in navigator){ wakeLock = await navigator.wakeLock.request('screen'); }
-    }catch(e){ console.warn('wakeLock failed', e); }
+  function enableWakeLock(){
+    if('wakeLock' in navigator){
+      navigator.wakeLock.request('screen').then(function(wl){
+        wakeLock = wl;
+      }).catch(function(e){ console.warn('wakeLock failed', e); });
+    }
   }
-  function releaseWakeLock(){ if(wakeLock && wakeLock.release) wakeLock.release().catch(()=>{}); wakeLock = null; }
-  // prevent zooming and context menu
-  window.addEventListener('touchstart', e=>{ if(e.touches.length>1) e.preventDefault(); }, {passive:false});
-  window.addEventListener('contextmenu', e=>e.preventDefault());
+  function releaseWakeLock(){ if(wakeLock && wakeLock.release) wakeLock.release().catch(function(){}); wakeLock = null; }
+  window.addEventListener('touchstart', function(e){ if(e.touches.length>1) e.preventDefault(); }, {passive:false});
+  window.addEventListener('contextmenu', function(e){ e.preventDefault(); });
 
-  // ========== 主逻辑：开始考试 ==========
+  function escapeHtml(s){
+    var div = document.createElement('div');
+    div.textContent = s;
+    return div.innerHTML;
+  }
+
   async function startExamHandler(e){
     if(e && e.preventDefault) e.preventDefault();
 
-    // validate duration
     durationMin = parseInt(document.getElementById('duration').value, 10);
     if(!durationMin || durationMin <= 0){ alert('请填写合法的考试时长（分钟）'); return; }
 
-    const subject = document.getElementById('subject').value.trim();
-    const pages = document.getElementById('pages').value.trim();
-    const startTimeValue = document.getElementById('startTime').value;
+    var subject = document.getElementById('subject').value.trim();
+    var pages = document.getElementById('pages').value.trim();
+    var startTimeValue = document.getElementById('startTime').value;
 
-    // sync time first (ensure serverOffset set)
     await startAutoSync();
 
-    // 解析开始时间
     if(!startTimeValue){ alert('请选择开始时间'); return; }
     
-    const now = getNow();
-    const [hours, minutes] = startTimeValue.split(':').map(Number);
+    var now = getNow();
+    var parts = startTimeValue.split(':');
+    var hours = parseInt(parts[0], 10);
+    var minutes = parseInt(parts[1], 10);
     
-    // 创建开始时间日期对象
     examStart = new Date(now);
     examStart.setHours(hours, minutes, 0, 0);
-    
-    // 如果开始时间已经过去，仍然使用设置的考试时间
-    // 进度条会实时计算到当前应该有的进度
     examEnd = new Date(examStart.getTime() + durationMin * 60000);
 
-    // fill info - 使用hh:mm格式显示开始和结束时间
-    let parts = [];
-    if(subject) parts.push(`<div class="item"><strong>科目：</strong>${escapeHtml(subject)}</div>`);
-    parts.push(`<div class="item"><strong>时长：</strong>${durationMin} 分钟</div>`);
-    parts.push(`<div class="item"><strong>开始：</strong>${format2(examStart.getHours())}:${format2(examStart.getMinutes())}</div>`);
-    parts.push(`<div class="item"><strong>结束：</strong>${format2(examEnd.getHours())}:${format2(examEnd.getMinutes())}</div>`);
-    if(pages) parts.push(`<div class="item"><strong>页数：</strong>${escapeHtml(pages)}</div>`);
-    infoDisplay.innerHTML = parts.join('');
+    var infoParts = [];
+    if(subject) infoParts.push('<div class="item"><strong>科目：</strong>'+escapeHtml(subject)+'</div>');
+    infoParts.push('<div class="item"><strong>时长：</strong>'+durationMin+' 分钟</div>');
+    infoParts.push('<div class="item"><strong>开始：</strong>'+format2(examStart.getHours())+':'+format2(examStart.getMinutes())+'</div>');
+    infoParts.push('<div class="item"><strong>结束：</strong>'+format2(examEnd.getHours())+':'+format2(examEnd.getMinutes())+'</div>');
+    if(pages) infoParts.push('<div class="item"><strong>页数：</strong>'+escapeHtml(pages)+'</div>');
+    infoDisplay.innerHTML = infoParts.join('');
     infoDisplay.setAttribute('aria-hidden','false');
 
     showConfig(false);
     progressContainer.style.display = 'block';
+    remainingTimeEl.style.display = 'block';
     examActive = true;
 
-    // enter fullscreen & wake lock
     enterFullscreen();
-    await enableWakeLock();
+    enableWakeLock();
 
-    // 重置提醒状态
     notifiedEnd = false;
+    notified5 = false;
     
-    // 检查设置完成时距离考试结束是否不足15分钟
-    const leftMs = examEnd.getTime() - now.getTime();
+    var leftMs = examEnd.getTime() - now.getTime();
     notified15 = leftMs <= 15*60*1000;
 
-    // update immediately and start timers
     updateClock();
     clearInterval(displayTimer);
     displayTimer = setInterval(updateClock, 1000);
-
-    // start auto sync (now handled by startAutoSync already)
   }
 
-  // ========== 定时与提醒逻辑 ==========
   function updateClock(){
-    const now = getNow();
-    clockEl.textContent = `${format2(now.getHours())}:${format2(now.getMinutes())}:${format2(now.getSeconds())}`;
+    var now = getNow();
+    clockEl.textContent = format2(now.getHours())+':'+format2(now.getMinutes())+':'+format2(now.getSeconds());
 
     if(!examActive || !examStart || !examEnd) return;
 
-    const totalMs = examEnd.getTime() - examStart.getTime();
-    const passedMs = now.getTime() - examStart.getTime();
-    const leftMs = examEnd.getTime() - now.getTime();
+    var totalMs = examEnd.getTime() - examStart.getTime();
+    var passedMs = now.getTime() - examStart.getTime();
+    var leftMs = examEnd.getTime() - now.getTime();
 
-    const percent = Math.min(Math.max(passedMs / totalMs * 100, 0), 100);
+    var percent = Math.min(Math.max(passedMs / totalMs * 100, 0), 100);
     progressBar.style.width = percent + '%';
     progressBar.setAttribute('aria-valuenow', Math.round(percent));
+    
+    var examStarted = now.getTime() >= examStart.getTime();
+    var remainingText = '';
+    
+    if(examStarted && leftMs > 0){
+      var leftMins = Math.floor(leftMs / 60000);
+      var leftSecs = Math.floor((leftMs % 60000) / 1000);
+      remainingText = '剩余 ' + leftMins + ' 分 ' + leftSecs + ' 秒';
+      
+      if(leftMs <= 5*60*1000 && !notified5){
+        notified5 = true;
+        progressBar.classList.add('warning');
+        remainingTimeEl.classList.add('warning');
+        triggerAlert('还剩5分钟！检查机读卡填涂情况，答题卡放置于最上方');
+        document.body.classList.add('flash-red');
+        setTimeout(function(){ if(!notifiedEnd) document.body.classList.remove('flash-red'); }, 6000);
+      }
+    }
 
-    // 15 分钟提醒（考试结束前15分钟且未提醒）
+    else if(!examStarted){
+      remainingText = '考试未开始';
+    }
+    
+    else if(examStarted && leftMs <= 0){
+      remainingText = '考试结束';
+      progressBar.classList.add('warning');
+    }
+
+    
+
+    remainingTimeEl.textContent = remainingText;
+
+
+
     if(!notified15 && leftMs <= 15*60*1000 && leftMs > 0){
       notified15 = true;
       triggerAlert('15分钟提醒');
       document.body.classList.add('flash-red');
-      // remove flash after 6 seconds to avoid annoyance, but keep visual if close to end
-      setTimeout(()=>{ if(!notifiedEnd) document.body.classList.remove('flash-red'); }, 6000);
+      setTimeout(function(){ if(!notifiedEnd) document.body.classList.remove('flash-red'); }, 6000);
     }
 
-    // 结束提醒
     if(!notifiedEnd && leftMs <= 0){
       notifiedEnd = true;
       triggerAlert('考试结束');
       document.body.classList.add('flash-red');
-      // 考试结束，但计时器继续显示当前时间
       examActive = false;
-      setTimeout(()=>{ document.body.classList.remove('flash-red'); }, 6000);
+      setTimeout(function(){ document.body.classList.remove('flash-red'); }, 6000);
     }
   }
 
   function triggerAlert(label){
-    const mode = document.getElementById('soundMode').value;
-    if(mode === 'short') try{ alertShort.play().catch(()=>{}); }catch(e){}
-    if(mode === 'long') try{ alertLong.play().catch(()=>{}); }catch(e){}
-
-    // also briefly show a large text overlay
+    var mode = document.getElementById('soundMode').value;
+    if(mode === 'short') try{ alertShort.play().catch(function(){}); }catch(e){}
+    if(mode === 'long') try{ alertLong.play().catch(function(){}); }catch(e){}
     showTemporaryToast(label);
   }
 
   function showTemporaryToast(text){
-    const el = document.createElement('div');
-    el.style.position='fixed'; el.style.left='50%'; el.style.top='20%'; el.style.transform='translateX(-50%)';
-    el.style.background='rgba(0,0,0,0.75)'; el.style.border='1px solid rgba(255,255,255,0.08)'; el.style.padding='18px 24px'; el.style.borderRadius='10px'; el.style.zIndex=9999;
-    el.style.fontSize='clamp(20px, 4vw, 32px)'; el.style.fontWeight='700'; el.textContent=text;
+    var el = document.createElement('div');
+    el.style.position = 'fixed';
+    el.style.left = '50%';
+    el.style.top = '20%';
+    el.style.transform = 'translateX(-50%)';
+    el.style.background = 'rgba(0,0,0,0.75)';
+    el.style.border = '1px solid rgba(255,255,255,0.08)';
+    el.style.padding = '18px 24px';
+    el.style.borderRadius = '10px';
+    el.style.zIndex = 9999;
+    el.style.fontSize = 'clamp(20px, 4vw, 32px)';
+    el.style.fontWeight = '700';
+    el.textContent = text;
     document.body.appendChild(el);
-    setTimeout(()=>{ el.remove(); }, 5000);
+    setTimeout(function(){ el.remove(); }, 5000);
   }
 
-  // escape simple html
-  function escapeHtml(s){ return s.replace(/[&<>\"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\'":"&#39;","\"":"&quot;"}[c])); }
-
-  // ========== 事件绑定 ==========
-  document.addEventListener('DOMContentLoaded', ()=>{
-    // 初始化显示当前时间
+  document.addEventListener('DOMContentLoaded', function(){
     updateClock();
     setInterval(updateClock, 1000);
     
-    // show config by default
     showConfig(true);
+    renderTemplateButtons();
 
-    // 关闭配置面板按钮
-    closeConfigBtn.addEventListener('click', ()=>{ showConfig(false); });
-
-    // reset
-    document.getElementById('resetBtn').addEventListener('click', ()=>{ configForm.reset(); });
-
-    // start form submit
+    closeConfigBtn.addEventListener('click', function(){ showConfig(false); });
+    document.getElementById('resetBtn').addEventListener('click', function(){ configForm.reset(); });
     configForm.addEventListener('submit', startExamHandler);
 
-    // open settings button
-    openSettingsBtn.addEventListener('click', ()=>{ 
+    openSettingsBtn.addEventListener('click', function(){ 
       showConfig(true); 
       try{ document.exitFullscreen(); }catch(e){} 
       examActive = false;
     });
 
-    // start initial time sync in background
     startAutoSync();
   });
 
-  // release wake lock when page hidden
-  document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden'){ releaseWakeLock(); } else { if(wakeLock==null) enableWakeLock(); } });
-
-  // cleanup on unload
-  window.addEventListener('beforeunload', ()=>{ clearInterval(syncTimer); clearInterval(displayTimer); releaseWakeLock(); });
+  document.addEventListener('visibilitychange', function(){ 
+    if(document.visibilityState === 'hidden'){ 
+      releaseWakeLock(); 
+    }else{ 
+      if(wakeLock == null) enableWakeLock(); 
+    }
+  });
+  
+  window.addEventListener('beforeunload', function(){ 
+    clearInterval(syncTimer); 
+    clearInterval(displayTimer); 
+    releaseWakeLock(); 
+  });
 
 })();
 </script>
