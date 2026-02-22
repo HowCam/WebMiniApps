@@ -1,0 +1,1613 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>无线电通联记录 - Radio Logbook</title>
+    
+    <style>
+        /* ===== CSS Variables ===== */
+        :root {
+            --bg-primary: #ffffff;
+            --bg-secondary: #f5f5f5;
+            --bg-tertiary: #eeeeee;
+            --text-primary: #333333;
+            --text-secondary: #666666;
+            --border-color: #dddddd;
+            --accent-color: #2196F3;
+            --accent-hover: #1976D2;
+            --danger-color: #f44336;
+            --success-color: #4CAF50;
+            --shadow: 0 2px 8px rgba(0,0,0,0.1);
+            --radius: 8px;
+            --transition: all 0.3s ease;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #1a1a1a;
+            --bg-secondary: #2d2d2d;
+            --bg-tertiary: #3d3d3d;
+            --text-primary: #e0e0e0;
+            --text-secondary: #aaaaaa;
+            --border-color: #444444;
+            --shadow: 0 2px 8px rgba(0,0,0,0.3);
+        }
+
+        /* ===== Base Styles ===== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-secondary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            transition: var(--transition);
+        }
+
+        .container {
+            max-width: 1800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* ===== Header ===== */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px;
+            background: var(--bg-primary);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        /* ===== Buttons ===== */
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: var(--radius);
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: var(--transition);
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .btn-primary {
+            background: var(--accent-color);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--accent-hover);
+        }
+
+        .btn-secondary {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+        }
+
+        .btn-secondary:hover {
+            background: var(--border-color);
+        }
+
+        .btn-danger {
+            background: var(--danger-color);
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #d32f2f;
+        }
+
+        /* ===== Theme Toggle ===== */
+        .theme-toggle {
+            background: var(--bg-tertiary);
+            border: none;
+            padding: 8px 12px;
+            border-radius: var(--radius);
+            cursor: pointer;
+            color: var(--text-primary);
+            font-size: 1.2rem;
+        }
+
+        /* ===== Main Layout ===== */
+        .main-content {
+            display: grid;
+            grid-template-columns: 480px 1fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 1200px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* ===== Form Section ===== */
+        .form-section {
+            background: var(--bg-primary);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 20px;
+        }
+
+        .form-section h2 {
+            font-size: 1.2rem;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .form-group.full-width {
+            grid-column: 1 / -1;
+        }
+
+        .form-group label {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .form-group label .required {
+            color: var(--danger-color);
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            padding: 10px 12px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            transition: var(--transition);
+        }
+
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: var(--accent-color);
+        }
+
+        .form-group input[type="number"] {
+            -moz-appearance: textfield;
+        }
+
+        .form-group input[type="number"]::-webkit-outer-spin-button,
+        .form-group input[type="number"]::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+
+        /* ===== Device Dropdown ===== */
+        .device-dropdown {
+            position: relative;
+        }
+
+        .device-input-wrapper {
+            position: relative;
+        }
+
+        .device-suggestions {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            max-height: 200px;
+            overflow-y: auto;
+            z-index: 1000;
+            display: none;
+            box-shadow: var(--shadow);
+        }
+
+        .device-suggestions.show {
+            display: block;
+        }
+
+        .device-suggestion-item {
+            padding: 10px 12px;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .device-suggestion-item:hover {
+            background: var(--bg-tertiary);
+        }
+
+        .device-actions {
+            display: flex;
+            gap: 5px;
+            margin-top: 5px;
+        }
+
+        .device-actions .btn {
+            padding: 4px 8px;
+            font-size: 0.75rem;
+        }
+
+        /* ===== Location Input ===== */
+        .location-input {
+            display: flex;
+            gap: 5px;
+        }
+
+        .location-input input {
+            flex: 1;
+        }
+
+        .location-input .btn {
+            flex-shrink: 0;
+        }
+
+        /* ===== Form Actions ===== */
+        .form-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .form-actions .btn {
+            flex: 1;
+            justify-content: center;
+            padding: 12px;
+        }
+
+        /* ===== Table Section ===== */
+        .table-section {
+            background: var(--bg-primary);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 20px;
+        }
+
+        .table-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .table-header h2 {
+            font-size: 1.2rem;
+        }
+
+        .table-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        /* ===== Search Box ===== */
+        .search-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .search-box input {
+            flex: 1;
+            padding: 8px 12px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+        }
+
+        /* ===== Checkbox ===== */
+        .checkbox-cell {
+            width: 30px;
+        }
+
+        .checkbox-cell input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+        }
+
+        /* ===== Data Table ===== */
+        .table-container {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        th {
+            background: var(--bg-tertiary);
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        tr:hover {
+            background: var(--bg-secondary);
+        }
+
+        tr.selected {
+            background: rgba(33, 150, 243, 0.1);
+        }
+
+        .table-actions-cell {
+            display: flex;
+            gap: 5px;
+        }
+
+        .table-actions-cell .btn {
+            padding: 4px 8px;
+            font-size: 0.8rem;
+        }
+
+        /* ===== Empty State ===== */
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: var(--text-secondary);
+        }
+
+        /* ===== Modal ===== */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+        }
+
+        .modal-overlay.show {
+            display: flex;
+        }
+
+        .modal {
+            background: var(--bg-primary);
+            border-radius: var(--radius);
+            padding: 20px;
+            max-width: 500px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: var(--shadow);
+        }
+
+        .modal h3 {
+            margin-bottom: 15px;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            margin-top: 20px;
+        }
+
+        /* ===== Device Dictionary Editor ===== */
+        .device-editor {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .device-item {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .device-item input {
+            flex: 1;
+            padding: 8px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+        }
+
+        /* ===== Toast Notification ===== */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 12px 20px;
+            background: var(--bg-primary);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            transform: translateY(100px);
+            opacity: 0;
+            transition: var(--transition);
+            z-index: 3000;
+        }
+
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .toast.success {
+            border-left: 4px solid var(--success-color);
+        }
+
+        .toast.error {
+            border-left: 4px solid var(--danger-color);
+        }
+
+        /* ===== Export Dropdown ===== */
+        .dropdown {
+            position: relative;
+        }
+
+        .dropdown-menu {
+            position: absolute;
+            top: 100%;
+            right: 0;
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            display: none;
+            min-width: 120px;
+            z-index: 100;
+        }
+
+        .dropdown-menu.show {
+            display: block;
+        }
+
+        .dropdown-menu button {
+            display: block;
+            width: 100%;
+            padding: 10px 16px;
+            border: none;
+            background: none;
+            text-align: left;
+            cursor: pointer;
+            color: var(--text-primary);
+        }
+
+        .dropdown-menu button:hover {
+            background: var(--bg-tertiary);
+        }
+
+        /* ===== Batch Edit Modal ===== */
+        .batch-edit-fields {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .batch-edit-fields .form-group {
+            margin-bottom: 0;
+        }
+
+        /* ===== Responsive ===== */
+        @media (max-width: 768px) {
+            .table-container {
+                font-size: 0.8rem;
+            }
+
+            th, td {
+                padding: 8px;
+            }
+
+            .hide-mobile {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <h1>📻 无线电通联记录</h1>
+            <div class="header-actions">
+                <button class="theme-toggle" id="themeToggle" title="切换主题">🌙</button>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Input Form -->
+            <div class="form-section">
+                <h2>📝 录入通联记录</h2>
+                <form id="logForm">
+                    <div class="form-grid">
+                        <!-- Time -->
+                        <div class="form-group">
+                            <label>UTC 时间 <span class="required">*</span></label>
+                            <input type="datetime-local" id="logTime" required>
+                        </div>
+
+                        <!-- Call Sign -->
+                        <div class="form-group">
+                            <label>呼号 <span class="required">*</span></label>
+                            <input type="text" id="callSign" required placeholder="如: BA1AA" style="text-transform: uppercase;">
+                        </div>
+
+                        <!-- Frequency -->
+                        <div class="form-group">
+                            <label>频率 (MHz) <span class="required">*</span></label>
+                            <input type="number" id="frequency" step="0.0001" min="0" required placeholder="如: 14.270">
+                        </div>
+
+                        <!-- Mode -->
+                        <div class="form-group">
+                            <label>模式</label>
+                            <select id="mode">
+                                <option value="SSB">SSB</option>
+                                <option value="CW">CW</option>
+                                <option value="FT8">FT8</option>
+                                <option value="PSK31">PSK31</option>
+                                <option value="RTTY">RTTY</option>
+                                <option value="FM">FM</option>
+                                <option value="SSTV">SSTV</option>
+                                <option value="OTHER">其他</option>
+                            </select>
+                        </div>
+
+                        <!-- Device -->
+                        <div class="form-group full-width">
+                            <label>设备</label>
+                            <div class="device-dropdown">
+                                <div class="device-input-wrapper">
+                                    <input type="text" id="device" placeholder="输入设备名称搜索或选择" autocomplete="off">
+                                </div>
+                                <div class="device-suggestions" id="deviceSuggestions"></div>
+                            </div>
+                            <div class="device-actions">
+                                <button type="button" class="btn btn-secondary" id="importDevice">导入</button>
+                                <button type="button" class="btn btn-secondary" id="manageDevices">管理</button>
+                                <button type="button" class="btn btn-secondary" id="exportDevice">导出</button>
+                            </div>
+                        </div>
+
+                        <!-- My Power -->
+                        <div class="form-group">
+                            <label>己方功率 (W)</label>
+                            <input type="number" id="myPower" min="0" step="1" placeholder="如: 100">
+                        </div>
+
+                        <!-- Other Power -->
+                        <div class="form-group">
+                            <label>对方功率 (W)</label>
+                            <input type="number" id="otherPower" min="0" step="1" placeholder="如: 50">
+                        </div>
+
+                        <!-- Antenna -->
+                        <div class="form-group full-width">
+                            <label>天馈系统</label>
+                            <input type="text" id="antenna" placeholder="如: 5单元八木">
+                        </div>
+
+                        <!-- My Location -->
+                        <div class="form-group full-width">
+                            <label>本电台位置</label>
+                            <div class="location-input">
+                                <input type="text" id="myLocation" placeholder="输入地名或点击定位">
+                                <button type="button" class="btn btn-secondary" id="setMyLocation">📍 定位</button>
+                            </div>
+                        </div>
+
+                        <!-- Other Location -->
+                        <div class="form-group full-width">
+                            <label>对方位置</label>
+                            <input type="text" id="otherLocation" placeholder="输入对方位置">
+                        </div>
+
+                        <!-- Signal Report -->
+                        <div class="form-group">
+                            <label>信号报告</label>
+                            <input type="text" id="signalReport" placeholder="如: 59+10dB">
+                        </div>
+
+                        <!-- Remarks -->
+                        <div class="form-group">
+                            <label>备注</label>
+                            <input type="text" id="remarks" placeholder="其他备注">
+                        </div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="button" class="btn btn-secondary" id="clearForm">清空</button>
+                        <button type="submit" class="btn btn-primary">✓ 确认录入</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Data Table -->
+            <div class="table-section">
+                <div class="table-header">
+                    <h2>📊 通联记录</h2>
+                    <div class="table-actions">
+                        <button class="btn btn-secondary" id="batchEdit">批量修改</button>
+                        <button class="btn btn-secondary" id="batchDelete">批量删除</button>
+                        <div class="dropdown">
+                            <button class="btn btn-secondary" id="exportBtn">📤 导出</button>
+                            <div class="dropdown-menu" id="exportMenu">
+                                <button id="exportCSV">导出 CSV</button>
+                                <button id="exportADIF">导出 ADIF</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="search-box">
+                    <input type="text" id="searchInput" placeholder="搜索呼号、频率、设备...">
+                </div>
+
+                <div class="table-container">
+                    <table id="logTable">
+                        <thead>
+                            <tr>
+                                <th class="checkbox-cell"><input type="checkbox" id="selectAll"></th>
+                                <th>时间</th>
+                                <th>呼号</th>
+                                <th>频率</th>
+                                <th>模式</th>
+                                <th>设备</th>
+                                <th class="hide-mobile">位置</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="logTableBody">
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="empty-state" id="emptyState" style="display: none;">
+                    <p>暂无通联记录</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Device Management Modal -->
+    <div class="modal-overlay" id="deviceModal">
+        <div class="modal">
+            <h3>📚 设备字典管理</h3>
+            <div class="device-editor" id="deviceEditor">
+            </div>
+            <div style="margin-top: 15px;">
+                <button class="btn btn-secondary" id="addDevice">+ 添加设备</button>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" id="closeDeviceModal">取消</button>
+                <button class="btn btn-primary" id="saveDevices">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Batch Edit Modal -->
+    <div class="modal-overlay" id="batchEditModal">
+        <div class="modal">
+            <h3>✏️ 批量修改</h3>
+            <p style="margin-bottom: 15px; color: var(--text-secondary); font-size: 0.9rem;">将修改所有选中的记录，留空则不修改对应字段</p>
+            <div class="batch-edit-fields">
+                <div class="form-group">
+                    <label>模式</label>
+                    <select id="batchMode">
+                        <option value="">不修改</option>
+                        <option value="SSB">SSB</option>
+                        <option value="CW">CW</option>
+                        <option value="FT8">FT8</option>
+                        <option value="PSK31">PSK31</option>
+                        <option value="RTTY">RTTY</option>
+                        <option value="FM">FM</option>
+                        <option value="SSTV">SSTV</option>
+                        <option value="OTHER">其他</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>设备</label>
+                    <input type="text" id="batchDevice" placeholder="不修改">
+                </div>
+                <div class="form-group">
+                    <label>己方功率 (W)</label>
+                    <input type="number" id="batchMyPower" placeholder="不修改" min="0" step="1">
+                </div>
+                <div class="form-group">
+                    <label>天馈系统</label>
+                    <input type="text" id="batchAntenna" placeholder="不修改">
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" id="closeBatchEditModal">取消</button>
+                <button class="btn btn-primary" id="confirmBatchEdit">确认修改</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+    
+    <script>
+    /**
+     * ===== 模块: 工具函数 =====
+     */
+    const Utils = {
+        // 生成 UUID
+        generateId() {
+            return Date.now().toString(36) + Math.random().toString(36).substr(2);
+        },
+
+        // 获取当前 UTC 时间
+        getCurrentUTC() {
+            const now = new Date();
+            return now.toISOString().slice(0, 16);
+        },
+
+        // 格式化日期时间 (显示UTC时间)
+        formatDateTime(isoString) {
+            if (!isoString) return '-';
+            // 直接作为UTC时间处理
+            const date = new Date(isoString + 'Z');
+            return date.toLocaleString('zh-CN', { 
+                timeZone: 'UTC',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        },
+
+        // 显示提示
+        showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = `toast ${type} show`;
+            setTimeout(() => {
+                toast.className = 'toast';
+            }, 3000);
+        },
+
+        // 本地存储操作
+        storage: {
+            get(key, defaultValue = null) {
+                try {
+                    const value = localStorage.getItem(key);
+                    return value ? JSON.parse(value) : defaultValue;
+                } catch (e) {
+                    console.error('Storage get error:', e);
+                    return defaultValue;
+                }
+            },
+            set(key, value) {
+                try {
+                    localStorage.setItem(key, JSON.stringify(value));
+                    return true;
+                } catch (e) {
+                    console.error('Storage set error:', e);
+                    return false;
+                }
+            }
+        }
+    };
+
+    /**
+     * ===== 模块: 设备字典管理 =====
+     */
+    const DeviceManager = {
+        // 默认设备列表
+        defaultDevices: [
+            { short: 'FT991A', full: 'Yaesu FT-991A' },
+            { short: 'IC7300', full: 'Icom IC-7300' },
+            { short: 'IC9700', full: 'Icom IC-9700' },
+            { short: 'KX2', full: 'Elecraft KX2' },
+            { short: 'KX3', full: 'Elecraft KX3' },
+            { short: 'QRP', full: '通用QRP设备' },
+            { short: 'UV5R', full: '宝峰 UV-5R' },
+            { short: 'FT70D', full: 'Yaesu FT-70D' },
+            { short: 'THD74', full: 'Kenwood TH-D74' },
+            { short: 'G90', full: 'Xiegu G90' },
+            { short: 'X6100', full: 'Xiegu X6100' }
+        ],
+
+        // 外部JSON文件路径
+        externalFile: 'devices.json',
+        
+        // 当前设备列表
+        devices: [],
+
+        // 异步加载设备列表
+        async loadDevices() {
+            try {
+                const response = await fetch(this.externalFile);
+                if (response.ok) {
+                    const data = await response.json();
+                    if (Array.isArray(data) && data.length > 0) {
+                        this.devices = data;
+                        Utils.storage.set('radio_devices', data);
+                        console.log('设备字典已从外部文件加载并保存到本地存储');
+                        return true;
+                    }
+                }
+            } catch (e) {
+                console.warn('无法加载外部设备字典:', e);
+            }
+            
+            // 尝试从本地存储加载
+            const localData = Utils.storage.get('radio_devices', null);
+            if (localData && Array.isArray(localData) && localData.length > 0) {
+                this.devices = localData;
+                console.log('设备字典已从本地存储加载');
+                return true;
+            }
+            
+            // 使用默认设备列表
+            this.devices = this.defaultDevices;
+            console.log('使用默认设备字典');
+            return false;
+        },
+
+        // 手动导入JSON文件
+        importJSON() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.json';
+            input.onchange = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (ev) => {
+                        try {
+                            const data = JSON.parse(ev.target.result);
+                            if (Array.isArray(data) && data.length > 0) {
+                                this.devices = data;
+                                Utils.storage.set('radio_devices', data);
+                                Utils.showToast(`已导入 ${data.length} 个设备`);
+                                // 刷新设备下拉列表
+                                document.getElementById('device').value = '';
+                            } else {
+                                Utils.showToast('文件格式错误或为空', 'error');
+                            }
+                        } catch (err) {
+                            Utils.showToast('JSON解析失败', 'error');
+                        }
+                    };
+                    reader.readAsText(file);
+                }
+            };
+            input.click();
+        },
+
+        // 获取设备列表
+        getDevices() {
+            return this.devices;
+        },
+
+        // 保存设备列表
+        saveDevices(devices) {
+            this.devices = devices.filter(d => d.short && d.short.trim());
+            return Utils.storage.set('radio_devices', this.devices);
+        },
+
+        // 搜索设备
+        searchDevices(query) {
+            if (!query) return [];
+            const q = query.toLowerCase();
+            return this.devices.filter(d => 
+                (d.short || '').toLowerCase().includes(q) || 
+                (d.full || '').toLowerCase().includes(q)
+            );
+        },
+
+        // 渲染设备编辑列表
+        renderEditor() {
+            const editor = document.getElementById('deviceEditor');
+            const devices = this.devices;
+            editor.innerHTML = devices.map((d, i) => `
+                <div class="device-item" data-index="${i}">
+                    <input type="text" class="device-short" value="${d.short || ''}" placeholder="简写" style="width: 120px;">
+                    <input type="text" class="device-full" value="${d.full || ''}" placeholder="设备全称" style="flex: 1;">
+                    <button class="btn btn-danger remove-device">删除</button>
+                </div>
+            `).join('');
+        },
+
+        // 导出设备 JSON
+        exportJSON() {
+            const data = this.devices;
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'devices.json';
+            a.click();
+            URL.revokeObjectURL(url);
+            Utils.showToast('请将下载的 devices.json 文件保存到应用目录');
+        }
+    };
+
+    /**
+     * ===== 模块: 通联记录管理 =====
+     */
+    const LogManager = {
+        // 获取所有记录
+        getLogs() {
+            return Utils.storage.get('radio_logs', []);
+        },
+
+        // 保存记录
+        saveLog(log) {
+            const logs = this.getLogs();
+            logs.unshift(log);
+            return Utils.storage.set('radio_logs', logs);
+        },
+
+        // 更新记录
+        updateLog(id, log) {
+            const logs = this.getLogs();
+            const index = logs.findIndex(l => l.id === id);
+            if (index !== -1) {
+                logs[index] = { ...logs[index], ...log };
+                Utils.storage.set('radio_logs', logs);
+                return true;
+            }
+            return false;
+        },
+
+        // 批量更新记录
+        batchUpdate(ids, updates) {
+            const logs = this.getLogs();
+            let count = 0;
+            logs.forEach(log => {
+                if (ids.includes(log.id)) {
+                    if (updates.mode) log.mode = updates.mode;
+                    if (updates.device !== undefined) log.device = updates.device;
+                    if (updates.myPower !== undefined) log.myPower = updates.myPower;
+                    if (updates.antenna !== undefined) log.antenna = updates.antenna;
+                    count++;
+                }
+            });
+            Utils.storage.set('radio_logs', logs);
+            return count;
+        },
+
+        // 批量删除记录
+        batchDelete(ids) {
+            const logs = this.getLogs().filter(l => !ids.includes(l.id));
+            return Utils.storage.set('radio_logs', logs);
+        },
+
+        // 删除记录
+        deleteLog(id) {
+            const logs = this.getLogs().filter(l => l.id !== id);
+            return Utils.storage.set('radio_logs', logs);
+        },
+
+        // 渲染表格
+        renderTable(logs = null, selectedIds = []) {
+            const tbody = document.getElementById('logTableBody');
+            const emptyState = document.getElementById('emptyState');
+            
+            if (logs === null) {
+                logs = this.getLogs();
+            }
+
+            if (logs.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.style.display = 'block';
+                return;
+            }
+
+            emptyState.style.display = 'none';
+            tbody.innerHTML = logs.map(log => `
+                <tr data-id="${log.id}" class="${selectedIds.includes(log.id) ? 'selected' : ''}">
+                    <td class="checkbox-cell"><input type="checkbox" class="row-checkbox" value="${log.id}" ${selectedIds.includes(log.id) ? 'checked' : ''}></td>
+                    <td>${Utils.formatDateTime(log.time)}</td>
+                    <td>${log.callSign}</td>
+                    <td>${log.frequency} MHz</td>
+                    <td>${log.mode}</td>
+                    <td>${log.device || '-'}</td>
+                    <td class="hide-mobile">${log.otherLocation || '-'}</td>
+                    <td>
+                        <div class="table-actions-cell">
+                            <button class="btn btn-secondary edit-log">编辑</button>
+                            <button class="btn btn-danger delete-log">删除</button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        },
+
+        // 搜索记录
+        search(query) {
+            const logs = this.getLogs();
+            if (!query) return logs;
+            const q = query.toLowerCase();
+            return logs.filter(log => 
+                (log.callSign || '').toLowerCase().includes(q) ||
+                (log.frequency || '').toString().includes(q) ||
+                (log.device || '').toLowerCase().includes(q) ||
+                (log.otherLocation || '').toLowerCase().includes(q)
+            );
+        },
+
+        // 导出 CSV
+        exportCSV(logs) {
+            const headers = ['时间', '呼号', '频率(MHz)', '模式', '设备', '己方功率(W)', '对方功率(W)', '天馈系统', '本电台位置', '对方位置', '信号报告', '备注'];
+            const rows = logs.map(log => [
+                log.time,
+                log.callSign,
+                log.frequency,
+                log.mode,
+                log.device || '',
+                log.myPower || '',
+                log.otherPower || '',
+                log.antenna || '',
+                log.myLocation || '',
+                log.otherLocation || '',
+                log.signalReport || '',
+                log.remarks || ''
+            ]);
+
+            let csv = '\uFEFF' + headers.join(',') + '\n';
+            rows.forEach(row => {
+                csv += row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',') + '\n';
+            });
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `radio-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            Utils.showToast(`已导出 ${logs.length} 条记录 (CSV)`);
+        },
+
+        // 导出 ADIF
+        exportADIF(logs) {
+            let adif = '<EOH>\n';
+            
+            logs.forEach(log => {
+                const qsoDate = log.time ? log.time.replace(/[-:]/g, '').replace('T', ' ') : '';
+                const timeOn = log.time ? log.time.slice(11, 16).replace(':', '') : '';
+                
+                adif += `<QSO_DATE:8>${qsoDate.slice(0, 8)} `;
+                adif += `<TIME_ON:4>${timeOn} `;
+                adif += `<CALL:${log.callSign.length}>${log.callSign} `;
+                adif += `<MODE:${log.mode.length}>${log.mode} `;
+                adif += `<FREQ:${log.frequency.toString().length}>${log.frequency} `;
+                
+                if (log.myPower) adif += `<POWER:${log.myPower.toString().length}>${log.myPower} `;
+                if (log.otherPower) adif += `<STX:${log.otherPower.toString().length}>${log.otherPower} `;
+                if (log.antenna) adif += `<ANTENNA:${log.antenna.length}>${log.antenna} `;
+                if (log.myLocation) adif += `<MY_GRID:${log.myLocation.length}>${log.myLocation} `;
+                if (log.otherLocation) adif += `<GRID:${log.otherLocation.length}>${log.otherLocation} `;
+                if (log.signalReport) adif += `<RST_SENT:${log.signalReport.length}>${log.signalReport} `;
+                if (log.remarks) adif += `<COMMENT:${log.remarks.length}>${log.remarks} `;
+                
+                adif += '<EOR>\n';
+            });
+
+            const blob = new Blob([adif], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `radio-logs-${new Date().toISOString().slice(0, 10)}.adi`;
+            a.click();
+            URL.revokeObjectURL(url);
+            Utils.showToast(`已导出 ${logs.length} 条记录 (ADIF)`);
+        },
+
+        // 填充编辑表单
+        fillForm(log) {
+            document.getElementById('logTime').value = log.time;
+            document.getElementById('callSign').value = log.callSign;
+            document.getElementById('frequency').value = log.frequency;
+            document.getElementById('mode').value = log.mode || 'SSB';
+            document.getElementById('device').value = log.device || '';
+            document.getElementById('myPower').value = log.myPower || '';
+            document.getElementById('otherPower').value = log.otherPower || '';
+            document.getElementById('antenna').value = log.antenna || '';
+            document.getElementById('myLocation').value = log.myLocation || '';
+            document.getElementById('otherLocation').value = log.otherLocation || '';
+            document.getElementById('signalReport').value = log.signalReport || '';
+            document.getElementById('remarks').value = log.remarks || '';
+            
+            // 设置会话默认值
+            sessionStorage.setItem('lastFrequency', log.frequency);
+            sessionStorage.setItem('lastMode', log.mode || 'SSB');
+            sessionStorage.setItem('lastDevice', log.device || '');
+            sessionStorage.setItem('lastMyLocation', log.myLocation || '');
+            sessionStorage.setItem('lastMyPower', log.myPower || '');
+        }
+    };
+
+    /**
+     * ===== 模块: UI 交互 =====
+     */
+    const UIManager = {
+        editingId: null,
+        selectedIds: [],
+
+        // 初始化
+        init() {
+            this.initTheme();
+            this.initForm();
+            this.initDeviceDropdown();
+            this.initTableActions();
+            this.initExportActions();
+            this.initKeyboardNav();
+            
+            // 加载数据
+            LogManager.renderTable();
+        },
+
+        // 主题切换
+        initTheme() {
+            const toggle = document.getElementById('themeToggle');
+            const savedTheme = localStorage.getItem('theme') || 'light';
+            document.documentElement.setAttribute('data-theme', savedTheme);
+            toggle.textContent = savedTheme === 'dark' ? '☀️' : '🌙';
+
+            toggle.addEventListener('click', () => {
+                const current = document.documentElement.getAttribute('data-theme');
+                const next = current === 'dark' ? 'light' : 'dark';
+                document.documentElement.setAttribute('data-theme', next);
+                localStorage.setItem('theme', next);
+                toggle.textContent = next === 'dark' ? '☀️' : '🌙';
+            });
+        },
+
+        // 表单初始化
+        initForm() {
+            const form = document.getElementById('logForm');
+            
+            // 设置默认时间
+            document.getElementById('logTime').value = Utils.getCurrentUTC();
+            
+            // 加载会话默认值
+            const lastFreq = sessionStorage.getItem('lastFrequency');
+            if (lastFreq) document.getElementById('frequency').value = lastFreq;
+            
+            const lastMode = sessionStorage.getItem('lastMode');
+            if (lastMode) document.getElementById('mode').value = lastMode;
+            
+            const lastDevice = sessionStorage.getItem('lastDevice');
+            if (lastDevice) document.getElementById('device').value = lastDevice;
+            
+            const lastMyLoc = sessionStorage.getItem('lastMyLocation');
+            if (lastMyLoc) document.getElementById('myLocation').value = lastMyLoc;
+            
+            const lastMyPower = sessionStorage.getItem('lastMyPower');
+            if (lastMyPower) document.getElementById('myPower').value = lastMyPower;
+
+            // 表单提交
+            form.addEventListener('submit', (e) => {
+                e.preventDefault();
+                this.submitForm();
+            });
+
+            // 清空按钮
+            document.getElementById('clearForm').addEventListener('click', () => {
+                this.clearForm();
+            });
+        },
+
+        // 提交表单
+        submitForm() {
+            const callSign = document.getElementById('callSign').value.trim().toUpperCase();
+            const frequency = parseFloat(document.getElementById('frequency').value);
+            
+            if (!callSign || !frequency) {
+                Utils.showToast('请填写必填项', 'error');
+                return;
+            }
+
+            const log = {
+                id: this.editingId || Utils.generateId(),
+                time: document.getElementById('logTime').value,
+                callSign: callSign,
+                frequency: frequency,
+                mode: document.getElementById('mode').value,
+                device: document.getElementById('device').value,
+                myPower: document.getElementById('myPower').value,
+                otherPower: document.getElementById('otherPower').value,
+                antenna: document.getElementById('antenna').value,
+                myLocation: document.getElementById('myLocation').value,
+                otherLocation: document.getElementById('otherLocation').value,
+                signalReport: document.getElementById('signalReport').value,
+                remarks: document.getElementById('remarks').value
+            };
+
+            if (this.editingId) {
+                LogManager.updateLog(this.editingId, log);
+                Utils.showToast('记录已更新');
+                this.editingId = null;
+            } else {
+                LogManager.saveLog(log);
+                Utils.showToast('记录已保存');
+            }
+
+            // 保存会话默认值
+            sessionStorage.setItem('lastFrequency', frequency);
+            sessionStorage.setItem('lastMode', log.mode);
+            sessionStorage.setItem('lastDevice', log.device);
+            sessionStorage.setItem('lastMyLocation', log.myLocation);
+            sessionStorage.setItem('lastMyPower', log.myPower);
+
+            LogManager.renderTable(null, this.selectedIds);
+            this.clearFormKeepUseful();
+        },
+
+        // 清空表单（保留有用信息）
+        clearFormKeepUseful() {
+            document.getElementById('logForm').reset();
+            document.getElementById('logTime').value = Utils.getCurrentUTC();
+            
+            const lastFreq = sessionStorage.getItem('lastFrequency');
+            if (lastFreq) document.getElementById('frequency').value = lastFreq;
+            
+            const lastMode = sessionStorage.getItem('lastMode');
+            if (lastMode) document.getElementById('mode').value = lastMode;
+            
+            const lastDevice = sessionStorage.getItem('lastDevice');
+            if (lastDevice) document.getElementById('device').value = lastDevice;
+            
+            const lastMyLoc = sessionStorage.getItem('lastMyLocation');
+            if (lastMyLoc) document.getElementById('myLocation').value = lastMyLoc;
+            
+            const lastMyPower = sessionStorage.getItem('lastMyPower');
+            if (lastMyPower) document.getElementById('myPower').value = lastMyPower;
+            
+            this.editingId = null;
+        },
+
+        // 完全清空表单
+        clearForm() {
+            document.getElementById('logForm').reset();
+            document.getElementById('logTime').value = Utils.getCurrentUTC();
+            this.editingId = null;
+        },
+
+        // 设备下拉搜索
+        initDeviceDropdown() {
+            const input = document.getElementById('device');
+            const suggestions = document.getElementById('deviceSuggestions');
+
+            input.addEventListener('input', () => {
+                const query = input.value;
+                if (query.length < 1) {
+                    suggestions.classList.remove('show');
+                    return;
+                }
+                
+                const results = DeviceManager.searchDevices(query);
+                if (results.length > 0) {
+                    suggestions.innerHTML = results.map(d => 
+                        `<div class="device-suggestion-item">${d.short} - ${d.full}</div>`
+                    ).join('');
+                    suggestions.classList.add('show');
+                    
+                    suggestions.querySelectorAll('.device-suggestion-item').forEach((item, i) => {
+                        item.addEventListener('click', () => {
+                            input.value = results[i].short;
+                            suggestions.classList.remove('show');
+                        });
+                    });
+                } else {
+                    suggestions.classList.remove('show');
+                }
+            });
+
+            input.addEventListener('blur', () => {
+                setTimeout(() => suggestions.classList.remove('show'), 200);
+            });
+
+            // 设备管理按钮
+            document.getElementById('manageDevices').addEventListener('click', () => {
+                DeviceManager.renderEditor();
+                document.getElementById('deviceModal').classList.add('show');
+            });
+
+            document.getElementById('addDevice').addEventListener('click', () => {
+                const editor = document.getElementById('deviceEditor');
+                const div = document.createElement('div');
+                div.className = 'device-item';
+                div.innerHTML = `
+                    <input type="text" class="device-short" placeholder="简写" style="width: 120px;">
+                    <input type="text" class="device-full" placeholder="设备全称" style="flex: 1;">
+                    <button class="btn btn-danger remove-device">删除</button>
+                `;
+                editor.appendChild(div);
+            });
+
+            document.getElementById('deviceEditor').addEventListener('click', (e) => {
+                if (e.target.classList.contains('remove-device')) {
+                    e.target.parentElement.remove();
+                }
+            });
+
+            document.getElementById('saveDevices').addEventListener('click', () => {
+                const devices = [];
+                document.querySelectorAll('.device-item').forEach(item => {
+                    const short = item.querySelector('.device-short').value.trim();
+                    const full = item.querySelector('.device-full').value.trim();
+                    if (short) devices.push({ short, full: full || short });
+                });
+                DeviceManager.saveDevices(devices);
+                document.getElementById('deviceModal').classList.remove('show');
+                Utils.showToast('设备字典已保存到本地');
+            });
+
+            document.getElementById('closeDeviceModal').addEventListener('click', () => {
+                document.getElementById('deviceModal').classList.remove('show');
+            });
+
+            // 导入按钮
+            document.getElementById('importDevice').addEventListener('click', () => {
+                DeviceManager.importJSON();
+            });
+
+            // 导出按钮
+            document.getElementById('exportDevice').addEventListener('click', () => {
+                DeviceManager.exportJSON();
+            });
+
+            // 浏览器定位 - 改进错误提示
+            document.getElementById('setMyLocation').addEventListener('click', () => {
+                if (navigator.geolocation) {
+                    navigator.geolocation.getCurrentPosition(
+                        (pos) => {
+                            document.getElementById('myLocation').value = `${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}`;
+                            Utils.showToast('定位成功');
+                        },
+                        (error) => {
+                            let errorMsg = '无法获取位置';
+                            switch(error.code) {
+                                case error.PERMISSION_DENIED:
+                                    errorMsg = '定位权限被拒绝，请允许浏览器定位';
+                                    break;
+                                case error.POSITION_UNAVAILABLE:
+                                    errorMsg = '无法获取位置信息';
+                                    break;
+                                case error.TIMEOUT:
+                                    errorMsg = '定位请求超时';
+                                    break;
+                            }
+                            Utils.showToast(errorMsg, 'error');
+                        },
+                        { enableHighAccuracy: true, timeout: 10000 }
+                    );
+                } else {
+                    Utils.showToast('当前浏览器不支持地理定位功能', 'error');
+                }
+            });
+        },
+
+        // 表格操作
+        initTableActions() {
+            const tbody = document.getElementById('logTableBody');
+            
+            // 搜索
+            document.getElementById('searchInput').addEventListener('input', (e) => {
+                const results = LogManager.search(e.target.value);
+                LogManager.renderTable(results, this.selectedIds);
+            });
+
+            // 全选
+            document.getElementById('selectAll').addEventListener('change', (e) => {
+                const checked = e.target.checked;
+                document.querySelectorAll('.row-checkbox').forEach(cb => {
+                    cb.checked = checked;
+                });
+                if (checked) {
+                    const logs = LogManager.getLogs();
+                    this.selectedIds = logs.map(l => l.id);
+                } else {
+                    this.selectedIds = [];
+                }
+                LogManager.renderTable(null, this.selectedIds);
+            });
+
+            // 编辑和删除
+            tbody.addEventListener('click', (e) => {
+                const row = e.target.closest('tr');
+                if (!row) return;
+                const id = row.dataset.id;
+
+                if (e.target.classList.contains('edit-log')) {
+                    const logs = LogManager.getLogs();
+                    const log = logs.find(l => l.id === id);
+                    if (log) {
+                        LogManager.fillForm(log);
+                        this.editingId = id;
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                }
+
+                if (e.target.classList.contains('delete-log')) {
+                    if (confirm('确定要删除这条记录吗？')) {
+                        LogManager.deleteLog(id);
+                        this.selectedIds = this.selectedIds.filter(sid => sid !== id);
+                        LogManager.renderTable(null, this.selectedIds);
+                        Utils.showToast('记录已删除');
+                    }
+                }
+            });
+
+            // 单行选择
+            tbody.addEventListener('change', (e) => {
+                if (e.target.classList.contains('row-checkbox')) {
+                    const id = e.target.value;
+                    if (e.target.checked) {
+                        if (!this.selectedIds.includes(id)) {
+                            this.selectedIds.push(id);
+                        }
+                    } else {
+                        this.selectedIds = this.selectedIds.filter(sid => sid !== id);
+                    }
+                    LogManager.renderTable(null, this.selectedIds);
+                }
+            });
+
+            // 批量修改
+            document.getElementById('batchEdit').addEventListener('click', () => {
+                if (this.selectedIds.length === 0) {
+                    Utils.showToast('请先选择要修改的记录', 'error');
+                    return;
+                }
+                document.getElementById('batchEditModal').classList.add('show');
+            });
+
+            document.getElementById('closeBatchEditModal').addEventListener('click', () => {
+                document.getElementById('batchEditModal').classList.remove('show');
+            });
+
+            document.getElementById('confirmBatchEdit').addEventListener('click', () => {
+                const updates = {};
+                const mode = document.getElementById('batchMode').value;
+                const device = document.getElementById('batchDevice').value;
+                const myPower = document.getElementById('batchMyPower').value;
+                const antenna = document.getElementById('batchAntenna').value;
+                
+                if (mode) updates.mode = mode;
+                if (device !== '') updates.device = device;
+                if (myPower !== '') updates.myPower = myPower;
+                if (antenna !== '') updates.antenna = antenna;
+                
+                if (Object.keys(updates).length === 0) {
+                    Utils.showToast('请至少填写一项要修改的内容', 'error');
+                    return;
+                }
+
+                const count = LogManager.batchUpdate(this.selectedIds, updates);
+                Utils.showToast(`已修改 ${count} 条记录`);
+                document.getElementById('batchEditModal').classList.remove('show');
+                LogManager.renderTable();
+            });
+
+            // 批量删除
+            document.getElementById('batchDelete').addEventListener('click', () => {
+                if (this.selectedIds.length === 0) {
+                    Utils.showToast('请先选择要删除的记录', 'error');
+                    return;
+                }
+                if (confirm(`确定要删除选中的 ${this.selectedIds.length} 条记录吗？`)) {
+                    LogManager.batchDelete(this.selectedIds);
+                    this.selectedIds = [];
+                    Utils.showToast('记录已删除');
+                    LogManager.renderTable();
+                }
+            });
+        },
+
+        // 导出操作
+        initExportActions() {
+            const exportBtn = document.getElementById('exportBtn');
+            const exportMenu = document.getElementById('exportMenu');
+
+            // 点击导出按钮显示菜单
+            exportBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                exportMenu.classList.toggle('show');
+            });
+
+            // 点击其他地方关闭菜单
+            document.addEventListener('click', () => {
+                exportMenu.classList.remove('show');
+            });
+
+            // 导出 CSV
+            document.getElementById('exportCSV').addEventListener('click', () => {
+                let logs;
+                if (this.selectedIds.length > 0) {
+                    logs = LogManager.getLogs().filter(l => this.selectedIds.includes(l.id));
+                } else {
+                    logs = LogManager.getLogs();
+                }
+                if (logs.length === 0) {
+                    Utils.showToast('没有可导出的记录', 'error');
+                    return;
+                }
+                LogManager.exportCSV(logs);
+                exportMenu.classList.remove('show');
+            });
+
+            // 导出 ADIF
+            document.getElementById('exportADIF').addEventListener('click', () => {
+                let logs;
+                if (this.selectedIds.length > 0) {
+                    logs = LogManager.getLogs().filter(l => this.selectedIds.includes(l.id));
+                } else {
+                    logs = LogManager.getLogs();
+                }
+                if (logs.length === 0) {
+                    Utils.showToast('没有可导出的记录', 'error');
+                    return;
+                }
+                LogManager.exportADIF(logs);
+                exportMenu.classList.remove('show');
+            });
+        },
+
+        // 键盘导航
+        initKeyboardNav() {
+            document.addEventListener('keydown', (e) => {
+                if (e.ctrlKey && e.key === 's') {
+                    e.preventDefault();
+                    document.getElementById('logForm').dispatchEvent(new Event('submit'));
+                }
+            });
+        }
+    };
+
+    // ===== 初始化 =====
+    document.addEventListener('DOMContentLoaded', async () => {
+        await DeviceManager.loadDevices();
+        UIManager.init();
+    });
+    </script>
+</body>
+</html>
